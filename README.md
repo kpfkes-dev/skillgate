@@ -1,0 +1,171 @@
+# skillgate
+
+**Cache-safe progressive context router and MCP/hook gatekeeper for AI coding agents.**
+
+[![CI](https://github.com/lesson4050-blip/skillgate/actions/workflows/ci.yml/badge.svg)](https://github.com/lesson4050-blip/skillgate/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-informational.svg)](./package.json)
+
+`skillgate` lets you keep 100+ skills, rules, subagents, and MCP servers installed without blowing up your system prompt budget or degrading tool selection. It cuts baseline customization overhead by **90%+** in `<1 ms` while keeping the system prompt static so provider KV/prompt caches stay warm.
+
+---
+
+## Why Existing Setups Break
+
+1. **Startup bloat & silent truncation.** Agent IDEs inject all installed skill descriptions, rules, and schemas at session start. Past 40–100 capabilities, metadata alone burns 7,000–25,000+ tokens before the first message and triggers silent truncation.
+2. **Naive dynamic rewriting kills prompt caching.** Rewriting the system prompt on every turn invalidates provider prompt caches (`cache_read` drops to zero), multiplying latency and token cost.
+3. **Blind lazy-loading drops recall.** Hiding 100 skills behind a generic search tool causes silent recall failures when the model does not know a specialized workflow exists.
+
+## Architecture
+
+```text
+  User Prompt
+       │
+       ├──► Hook Mode (Claude Code / OpenCode: UserPromptSubmit)
+       │       └─ <1 ms BM25 + cross-lingual gate ──► injects 0-2 matches into turn context
+       │                                              (returns {} on generic coding questions)
+       │
+       └──► MCP Mode (Antigravity / Codex / Pi / Claude Code)
+               └─ Static 380-token tool surface ──► skillgate_route / skillgate_get / skillgate_catalog
+                  (system prompt stays immutable; prompt cache remains intact)
+```
+
+## Highlights
+
+- **Zero runtime dependencies**: Pure TypeScript (`node >= 20`), no Python venvs, no local ONNX models, no external API keys required for routing.
+- **Multi-IDE discovery**: Indexes `SKILL.md`, `agents/*.md`, `rules/*.md`, `AGENTS.md`, `CLAUDE.md`, and `mcp_config.json`/`.mcp.json` across `~/.claude`, `~/.codex`, `~/.gemini/config`, `~/.agents`, `~/.config/opencode`, `~/.pi`, and project directories.
+- **Secret-safe scanner**: Extracts only capability names, descriptions, paths, and transport types; environment variables and auth headers in MCP configs are never read or stored.
+- **Negative-query gate**: Generic programming questions (e.g. `Promise.all`, `Mutex vs RwLock`, `LEFT JOIN`, `git rebase`) inject **0** capabilities instead of polluting context with false positives.
+- **Cross-lingual routing**: Matches both English technical queries and non-English intent phrases (RU/UK technical stems) without embeddings.
+
+---
+
+## Benchmarks
+
+All numbers below are reproducible from the included 102-capability demo corpus (`85 skills + 8 rules + 5 subagents + 4 MCP descriptors`) in [`fixtures/demo`](./fixtures/demo).
+
+### 1. Live Gemini API Token & Accuracy Eval (`gemini-3.5-flash-lite`)
+
+Measured directly via Google Gemini `generateContent` `usageMetadata.promptTokenCount` across 10 representative tasks (`skillgate eval-llm --demo`):
+
+| Case | Category | Expected | Baseline Pick | SkillGate Pick | Baseline Tok | SkillGate Tok | Saved |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: |
+| `exp-gitleaks` | explicit | `gitleaks-scanner` | `gitleaks-scanner` | `gitleaks-scanner` | 3,497 | 245 | -93.0% |
+| `exp-yagni` | explicit | `minimalist-yagni` | `minimalist-yagni` | `minimalist-yagni` | 3,495 | 230 | -93.4% |
+| `exp-postgres-mig` | explicit | `postgres-migrations` | `postgres-migrations` | `postgres-migrations` | 3,494 | 187 | -94.6% |
+| `ru-secrets` | implicit-ru | `gitleaks-scanner` | `gitleaks-scanner` | `gitleaks-scanner` | 3,507 | 322 | -90.8% |
+| `ru-tv-debloat` | implicit-ru | `android-tv-debloat` | `android-tv-debloat` | `android-tv-debloat` | 3,502 | 378 | -89.2% |
+| `ru-telegram` | implicit-ru | `telegram-mtproto` | `telegram-mtproto` | `telegram-mtproto` | 3,501 | 201 | -94.3% |
+| `ru-debug` | implicit-ru | `root-cause-debugger` | `root-cause-debugger` | `root-cause-debugger` | 3,503 | 274 | -92.2% |
+| `ru-sourcing` | implicit-ru | `marketplace-sourcing` | `marketplace-sourcing` | `marketplace-sourcing` | 3,503 | 207 | -94.1% |
+| `ru-reverse` | implicit-ru | `binary-reverse-kit` | `binary-reverse-kit` | `binary-reverse-kit` | 3,502 | 348 | -90.1% |
+| `neg-promise-all` | negative | `none` | `none` | `none` | 3,501 | 92 | -97.4% |
+
+- **Average API `promptTokenCount`**: `3,501` -> `248` (**-92.9%**)
+- **Selection Accuracy**: Baseline `100%` (10/10) vs SkillGate `100%` (10/10)
+- Full log: [`LLM_BENCHMARK.md`](./LLM_BENCHMARK.md)
+
+### 2. Full 42-Case Deterministic Router Suite
+
+![SkillGate Context Token Benchmark](./benchmark.svg)
+
+| Metric | Result |
+| :--- | :--- |
+| Indexed capabilities | 102 (`85` skills, `8` rules, `5` subagents, `4` MCP) |
+| Naive baseline footprint | 7,013 tokens |
+| Average SkillGate footprint | 572 tokens (**-91.8%**) |
+| Recall@1 / Recall@3 | 96.9% / 100.0% |
+| Negative rejection (10 generic prompts) | 100.0% (0 false positives) |
+| Routing latency (p50 / p95) | 0.22 ms / 0.59 ms |
+
+Full 42-case breakdown: [`BENCHMARK.md`](./BENCHMARK.md).
+
+---
+
+## Agent Support
+
+| Agent / IDE | Integration | Mechanism |
+| :--- | :--- | :--- |
+| Claude Code | Hook + MCP | `UserPromptSubmit` hook (`additionalContext`) + `skillgate mcp` |
+| OpenCode | Hook + MCP | Pre-prompt hook + `skillgate mcp` |
+| Google Antigravity | MCP | `mcp_config.json` -> `skillgate_route` / `skillgate_get` |
+| OpenAI Codex | MCP | `skillgate mcp` stdio server |
+| Pi | MCP | `skillgate mcp` stdio server |
+
+---
+
+## Quick Start
+
+```bash
+git clone https://github.com/lesson4050-blip/skillgate.git
+cd skillgate
+npm install
+npm run build
+
+# Index your installed skills, rules, subagents, and MCP servers
+node dist/cli.js scan
+
+# Test routing on a prompt
+node dist/cli.js route "scan git history for leaked keys before push"
+```
+
+### MCP Server Setup
+
+Add to your IDE's MCP config (`~/.claude.json`, `~/.gemini/config/mcp_config.json`, etc.):
+
+```json
+{
+  "mcpServers": {
+    "skillgate": {
+      "command": "node",
+      "args": ["/absolute/path/to/skillgate/dist/cli.js", "mcp"]
+    }
+  }
+}
+```
+
+### Claude Code Hook Setup (`~/.claude/settings.json`)
+
+For automatic zero-tool-call injection per user prompt:
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node /absolute/path/to/skillgate/dist/cli.js hook"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Reproduce Benchmarks
+
+```bash
+# 1. Run unit tests
+npm test
+
+# 2. Run 42-case deterministic suite on the included 102-capability demo corpus
+npm run eval
+
+# 3. Run live Gemini API comparison (uses free-tier flash-lite; requires AI Studio key)
+GEMINI_API_KEY=your_key node dist/cli.js eval-llm --demo --limit 10
+```
+
+## Limitations
+
+- **Token scaling in the live API test**: In `eval-llm --demo`, the baseline system prompt includes only compact `name: description` lines (`~3,501` API tokens for 102 capabilities). Real-world IDE baselines that also inject full rules and multi-line skill bodies reach `15,000–25,000+` tokens.
+- **MCP-only hosts**: In environments without pre-prompt hooks (Antigravity, Codex), the agent must choose to invoke `skillgate_route` via its static MCP tool description.
+
+## License
+
+[MIT](./LICENSE)

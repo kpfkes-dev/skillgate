@@ -1,0 +1,339 @@
+[
+  {
+    "id": "exp-gitleaks",
+    "category": "explicit",
+    "query": "Scan git history and staged files for leaked API keys using gitleaks",
+    "expectedAnyOf": [
+      "gitleaks-scanner"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "exp-yagni",
+    "category": "explicit",
+    "query": "Simplify this over-engineered module using minimalist-yagni rules",
+    "expectedAnyOf": [
+      "minimalist-yagni"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "exp-postgres-mig",
+    "category": "explicit",
+    "query": "Set up Postgres schema migrations and Drizzle ORM wiring",
+    "expectedAnyOf": [
+      "postgres-migrations"
+    ],
+    "projectFiles": [
+      "drizzle.config.ts"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "exp-semgrep",
+    "category": "explicit",
+    "query": "Add Semgrep SAST scanning with SARIF upload in GitHub Actions",
+    "expectedAnyOf": [
+      "semgrep-sast"
+    ]
+  },
+  {
+    "id": "exp-zap",
+    "category": "explicit",
+    "query": "Configure OWASP ZAP DAST baseline scan against staging API",
+    "expectedAnyOf": [
+      "owasp-zap-dast"
+    ]
+  },
+  {
+    "id": "exp-tdd",
+    "category": "explicit",
+    "query": "Implement this parser test-first using strict red-green-refactor TDD",
+    "expectedAnyOf": [
+      "strict-tdd"
+    ]
+  },
+  {
+    "id": "exp-alphafold",
+    "category": "explicit",
+    "query": "Fetch AlphaFold 3D protein structure and inspect pLDDT confidence for UniProt P04637",
+    "expectedAnyOf": [
+      "alphafold-structure"
+    ]
+  },
+  {
+    "id": "exp-svg-diagram",
+    "category": "explicit",
+    "query": "Generate an interactive HTML/SVG architecture diagram with pan and zoom",
+    "expectedAnyOf": [
+      "svg-diagram-studio"
+    ]
+  },
+  {
+    "id": "exp-playwright",
+    "category": "explicit",
+    "query": "Write Playwright E2E tests using role locators without sleep flakiness",
+    "expectedAnyOf": [
+      "playwright-e2e"
+    ]
+  },
+  {
+    "id": "exp-duckdb",
+    "category": "explicit",
+    "query": "Query 5GB of local Parquet logs with DuckDB SQL window functions",
+    "expectedAnyOf": [
+      "duckdb-parquet-analytics"
+    ]
+  },
+  {
+    "id": "ru-secrets",
+    "category": "implicit-ru",
+    "query": "Глянь перед пушем, не утекли ли ключи и пароли в .env или коммитах",
+    "expectedAnyOf": [
+      "gitleaks-scanner"
+    ],
+    "projectFiles": [
+      ".env"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "ru-tv-debloat",
+    "category": "implicit-ru",
+    "query": "Удали рекламу и системный мусор с приставки Xiaomi Android TV по Wi-Fi",
+    "expectedAnyOf": [
+      "android-tv-debloat"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "ru-telegram",
+    "category": "implicit-ru",
+    "query": "Вытащи последние сообщения из канала в телеграме и сделай дайджест",
+    "expectedAnyOf": [
+      "telegram-mtproto"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "ru-debug",
+    "category": "implicit-ru",
+    "query": "Процесс периодически зависает и ловит race condition, найди корневую причину",
+    "expectedAnyOf": [
+      "root-cause-debugger",
+      "root-cause-investigator"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "ru-sourcing",
+    "category": "implicit-ru",
+    "query": "Посчитай полную смету доставки партии товара с таможней и объемным весом",
+    "expectedAnyOf": [
+      "marketplace-sourcing"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "ru-reverse",
+    "category": "implicit-ru",
+    "query": "Нужно декомпилировать бинарник и отследить нативные вызовы через Frida",
+    "expectedAnyOf": [
+      "binary-reverse-kit",
+      "frida-dynamic-hook"
+    ],
+    "featuredInReadme": true
+  },
+  {
+    "id": "ru-email",
+    "category": "implicit-ru",
+    "query": "Почисти входящие письма на гмейле от рассылок и спама через IMAP",
+    "expectedAnyOf": [
+      "imap-email-triage"
+    ]
+  },
+  {
+    "id": "ru-youtube",
+    "category": "implicit-ru",
+    "query": "Достань таймкоды и субтитры с этого ролика на ютубе",
+    "expectedAnyOf": [
+      "youtube-transcript"
+    ]
+  },
+  {
+    "id": "ru-animation",
+    "category": "implicit-ru",
+    "query": "Есть запись экрана с анимацией карточки, разбери easing и перенеси в GSAP",
+    "expectedAnyOf": [
+      "motion-analyzer"
+    ]
+  },
+  {
+    "id": "ru-voiceover",
+    "category": "implicit-ru",
+    "query": "Сгенерируй качественную озвучку диктором для рекламного ролика",
+    "expectedAnyOf": [
+      "voiceover-tts"
+    ]
+  },
+  {
+    "id": "ru-protein-msa",
+    "category": "implicit-ru",
+    "query": "Выровняй 20 белковых последовательностей через Clustal для поиска консервативных доменов",
+    "expectedAnyOf": [
+      "protein-msa-align"
+    ]
+  },
+  {
+    "id": "ru-cost",
+    "category": "implicit-ru",
+    "query": "Посчитай расход токенов и стоимость сессий в моих AI-агентах",
+    "expectedAnyOf": [
+      "token-spend-analyzer"
+    ]
+  },
+  {
+    "id": "ru-history",
+    "category": "implicit-ru",
+    "query": "Восстанови и экспортируй всю историю диалога из SQLite после компакции",
+    "expectedAnyOf": [
+      "session-history-export"
+    ]
+  },
+  {
+    "id": "ru-prices",
+    "category": "implicit-ru",
+    "query": "Сравни цены и наличие товара на маркетплейсах Розетка, Пром и Хотлайн",
+    "expectedAnyOf": [
+      "price-matrix-scraper"
+    ]
+  },
+  {
+    "id": "dis-prompt-shield",
+    "category": "disambiguation",
+    "query": "Audit MCP server config and AI agent skills for prompt injection vulnerabilities",
+    "expectedAnyOf": [
+      "agent-prompt-shield"
+    ]
+  },
+  {
+    "id": "dis-edge-vs-cron",
+    "category": "disambiguation",
+    "query": "Route visitors by geolocation cookie and rewrite HTML headers in Deno edge middleware",
+    "expectedAnyOf": [
+      "edge-middleware"
+    ]
+  },
+  {
+    "id": "dis-blob-vs-postgres",
+    "category": "disambiguation",
+    "query": "Store uploaded user avatar images as unstructured object blobs via presigned URLs",
+    "expectedAnyOf": [
+      "object-blob-store"
+    ]
+  },
+  {
+    "id": "dis-foldseek-vs-pymol",
+    "category": "disambiguation",
+    "query": "Search a local .pdb coordinate file against AlphaFoldDB for structurally similar proteins",
+    "expectedAnyOf": [
+      "foldseek-3d-search"
+    ],
+    "projectFiles": [
+      "target.pdb"
+    ]
+  },
+  {
+    "id": "dis-pymol-render",
+    "category": "disambiguation",
+    "query": "Render protein-ligand binding pocket polar contacts and color by B-factor in PyMOL",
+    "expectedAnyOf": [
+      "pymol-molecular-render"
+    ]
+  },
+  {
+    "id": "dis-local-ocr-vs-yt",
+    "category": "disambiguation",
+    "query": "Run offline Whisper transcription and OCR on scene-deduplicated frames from a local mp4",
+    "expectedAnyOf": [
+      "local-video-ocr"
+    ]
+  },
+  {
+    "id": "dis-branch-review",
+    "category": "disambiguation",
+    "query": "Review PR branch diff since main against coding standards and original spec",
+    "expectedAnyOf": [
+      "branch-code-review"
+    ]
+  },
+  {
+    "id": "dis-k8s-oom",
+    "category": "disambiguation",
+    "query": "Troubleshoot CrashLoopBackOff and OOMKilled pods in Kubernetes rollout",
+    "expectedAnyOf": [
+      "k8s-rollout-debug"
+    ]
+  },
+  {
+    "id": "neg-promise-all",
+    "category": "negative",
+    "query": "Объясни разницу между Promise.all и Promise.allSettled в JavaScript",
+    "expectedAnyOf": [],
+    "featuredInReadme": true
+  },
+  {
+    "id": "neg-rust-mutex",
+    "category": "negative",
+    "query": "What is the difference between Mutex and RwLock in Rust?",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-sql-join",
+    "category": "negative",
+    "query": "Напиши SQL-запрос с LEFT JOIN чтобы найти пользователей без заказов",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-git-rebase",
+    "category": "negative",
+    "query": "How do I squash the last 3 commits with git rebase -i?",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-css-grid",
+    "category": "negative",
+    "query": "Как отцентрировать div по вертикали и горизонтали через CSS Flexbox?",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-python-dict",
+    "category": "negative",
+    "query": "Sort a Python list of dicts by timestamp descending",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-http-status",
+    "category": "negative",
+    "query": "В чём разница между HTTP 401 и 403?",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-regex-date",
+    "category": "negative",
+    "query": "Write a simple regex to match ISO-8601 dates like 2026-12-17",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-docker-port",
+    "category": "negative",
+    "query": "Как пробросить порт 8080 контейнера наружу в docker run?",
+    "expectedAnyOf": []
+  },
+  {
+    "id": "neg-ts-generic",
+    "category": "negative",
+    "query": "Explain TypeScript Pick<T, K> and Omit<T, K> utility types",
+    "expectedAnyOf": []
+  }
+]

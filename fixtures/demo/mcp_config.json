@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "codebase-graph": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "codebase-graph-mcp"
+      ],
+      "description": "AST symbol graph and cross-file call tracing."
+    },
+    "postgres-readonly": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "pg-mcp"
+      ],
+      "description": "Read-only Postgres schema inspection and EXPLAIN ANALYZE."
+    },
+    "browser-devtools": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "devtools-mcp"
+      ],
+      "description": "Live Chromium DOM, network, and screenshot inspection."
+    },
+    "windows-uia": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "win-uia-mcp"
+      ],
+      "description": "Native Windows HWND UI Automation tree inspector."
+    }
+  }
+}
