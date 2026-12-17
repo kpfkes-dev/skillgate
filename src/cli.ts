@@ -172,18 +172,18 @@ function printInstallSnippets(): void {
   "mcpServers": {
     "skillgate": {
       "command": "npx",
-      "args": ["-y", "skillgate", "mcp"]
+      "args": ["-y", "skillgate-mcp", "mcp"]
     }
   }
 }
 
-# 2. Claude Code Hook (~/.claude/settings.json) - faster with global install: npm i -g skillgate
+# 2. Claude Code Hook (~/.claude/settings.json) - faster with global install: npm i -g skillgate-mcp
 {
   "hooks": {
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "skillgate hook" }
+          { "type": "command", "command": "skillgate-mcp hook" }
         ]
       }
     ]

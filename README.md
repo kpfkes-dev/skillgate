@@ -3,6 +3,7 @@
 **Cache-safe progressive context router and MCP/hook gatekeeper for AI coding agents.**
 
 [![CI](https://github.com/lesson4050-blip/skillgate/actions/workflows/ci.yml/badge.svg)](https://github.com/lesson4050-blip/skillgate/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/skillgate-mcp.svg)](https://www.npmjs.com/package/skillgate-mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-informational.svg)](./package.json)
@@ -98,16 +99,18 @@ Full 42-case breakdown: [`BENCHMARK.md`](./BENCHMARK.md).
 ## Quick Start
 
 ```bash
-git clone https://github.com/lesson4050-blip/skillgate.git
-cd skillgate
-npm install
-npm run build
-
-# Index your installed skills, rules, subagents, and MCP servers
-node dist/cli.js scan
+# Scan installed skills, rules, subagents, and MCP servers
+npx -y skillgate-mcp scan
 
 # Test routing on a prompt
-node dist/cli.js route "scan git history for leaked keys before push"
+npx -y skillgate-mcp route "scan git history for leaked keys before push"
+```
+
+Or install globally for instant hook startup (`<50 ms`):
+
+```bash
+npm install -g skillgate-mcp
+skillgate scan
 ```
 
 ### MCP Server Setup
@@ -118,8 +121,8 @@ Add to your IDE's MCP config (`~/.claude.json`, `~/.gemini/config/mcp_config.jso
 {
   "mcpServers": {
     "skillgate": {
-      "command": "node",
-      "args": ["/absolute/path/to/skillgate/dist/cli.js", "mcp"]
+      "command": "npx",
+      "args": ["-y", "skillgate-mcp", "mcp"]
     }
   }
 }
@@ -127,7 +130,7 @@ Add to your IDE's MCP config (`~/.claude.json`, `~/.gemini/config/mcp_config.jso
 
 ### Claude Code Hook Setup (`~/.claude/settings.json`)
 
-For automatic zero-tool-call injection per user prompt:
+For automatic zero-tool-call injection per user prompt (recommended with global install):
 
 ```json
 {
@@ -137,7 +140,7 @@ For automatic zero-tool-call injection per user prompt:
         "hooks": [
           {
             "type": "command",
-            "command": "node /absolute/path/to/skillgate/dist/cli.js hook"
+            "command": "skillgate-mcp hook"
           }
         ]
       }

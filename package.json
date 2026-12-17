@@ -1,10 +1,19 @@
 {
-  "name": "skillgate",
+  "name": "skillgate-mcp",
   "version": "0.1.0",
-  "description": "Zero-bloat progressive context router and MCP/hook gatekeeper for AI coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi).",
+  "description": "Cache-safe progressive context router and MCP/hook gatekeeper for AI coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi).",
   "type": "module",
   "bin": {
-    "skillgate": "./dist/cli.js"
+    "skillgate-mcp": "dist/cli.js",
+    "skillgate": "dist/cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lesson4050-blip/skillgate.git"
+  },
+  "homepage": "https://github.com/lesson4050-blip/skillgate#readme",
+  "bugs": {
+    "url": "https://github.com/lesson4050-blip/skillgate/issues"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
