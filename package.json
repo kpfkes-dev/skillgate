@@ -9,11 +9,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lesson4050-blip/skillgate.git"
+    "url": "git+https://github.com/kpfkes-dev/skillgate.git"
   },
-  "homepage": "https://github.com/lesson4050-blip/skillgate#readme",
+  "homepage": "https://github.com/kpfkes-dev/skillgate#readme",
   "bugs": {
-    "url": "https://github.com/lesson4050-blip/skillgate/issues"
+    "url": "https://github.com/kpfkes-dev/skillgate/issues"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

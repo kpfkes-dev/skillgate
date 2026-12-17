@@ -2,7 +2,7 @@
 
 **Cache-safe progressive context router and MCP/hook gatekeeper for AI coding agents.**
 
-[![CI](https://github.com/lesson4050-blip/skillgate/actions/workflows/ci.yml/badge.svg)](https://github.com/lesson4050-blip/skillgate/actions/workflows/ci.yml)
+[![CI](https://github.com/kpfkes-dev/skillgate/actions/workflows/ci.yml/badge.svg)](https://github.com/kpfkes-dev/skillgate/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/skillgate-mcp.svg)](https://www.npmjs.com/package/skillgate-mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](https://nodejs.org)
