@@ -9,13 +9,6 @@ const STOP_WORDS = new Set([
   'when', 'user', 'asks', 'want', 'wants', 'need', 'needs', 'can', 'will', 'how', 'what', 'why', 'where', 'which',
   'do', 'does', 'did', 'have', 'has', 'had', 'you', 'your', 'my', 'our', 'their', 'about', 'into', 'over', 'after',
   'explain', 'difference', 'between', 'write', 'simple', 'using', 'without', 'last', 'since',
-  // RU / UK stopwords
-  'и', 'в', 'во', 'на', 'с', 'со', 'к', 'по', 'из', 'у', 'о', 'об', 'от', 'до', 'за', 'для', 'не', 'ни', 'но',
-  'а', 'или', 'что', 'как', 'где', 'когда', 'почему', 'зачем', 'кто', 'это', 'то', 'все', 'всё', 'мне', 'мой',
-  'моя', 'мои', 'наш', 'ты', 'вы', 'он', 'она', 'они', 'быть', 'есть', 'будет', 'надо', 'нужно', 'можно',
-  'пожалуйста', 'сделай', 'помоги', 'проверь', 'покажи', 'найди', 'объясни', 'расскажи', 'напиши', 'скажи',
-  'такое', 'какая', 'какой', 'какие', 'разница', 'между', 'привет', 'слушай', 'просто', 'тут', 'там', 'уже',
-  'чтобы', 'перед', 'через', 'всей', 'всю', 'та', 'і', 'й', 'що', 'як', 'де', 'коли', 'чому', 'це', 'чи',
 ]);
 
 /**
@@ -46,7 +39,7 @@ export function tokenizeRaw(text: string): string[] {
   });
   return uncamel
     .toLowerCase()
-    .split(/[^a-z0-9\u0400-\u04FF]+/i)
+    .split(/[^\p{L}\p{N}]+/u)
     .filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
 }
 
@@ -60,9 +53,6 @@ function stemLight(token: string): string {
     if (token.endsWith('ies') && token.length > 5) return token.slice(0, -3) + 'y';
     if (token.endsWith('es') && token.length > 4 && !token.endsWith('ss')) return token.slice(0, -2);
     if (token.endsWith('s') && !token.endsWith('ss') && !token.endsWith('us')) return token.slice(0, -1);
-  }
-  if (/^[\u0400-\u04FF]+$/.test(token) && token.length > 5) {
-    return token.slice(0, Math.max(4, token.length - 2));
   }
   return token;
 }
@@ -373,29 +363,24 @@ export class CapabilityRouter {
 }
 
 function isExplicitToolOptOut(query: string): boolean {
-  return (
-    /\b(do not|don't|dont)\s+(run|use|call|load|activate|trigger)\b/i.test(query) ||
-    /\bне\s+(запускай|вызывай|используй|подключай)\b/i.test(query)
-  );
+  return /\b(do not|don't|dont)\s+(run|use|call|load|activate|trigger)\b/i.test(query);
 }
 
 function isConceptualQuestion(query: string): boolean {
-  const hasTheorySignal =
-    /\b(conceptually|theoretically|in theory|in general|mathematically|difference between|distinguish\b.*\bfrom|how does\b.*\bdiffer|why did\b.*\binstead of|explain\s+(why|how|what|ownership|lifetimes)|what is the difference|write a \d+-line)\b/i.test(
-      query
-    ) ||
-    /\b(теоретически|в теории|объясни\s+(в двух словах|концептуально|почему)|чем отличается|в чём разница)\b/i.test(query);
+  const hasTheorySignal = /\b(conceptually|theoretically|in theory|in general|mathematically|difference between|distinguish\b.*\bfrom|how does\b.*\bdiffer|why did\b.*\binstead of|explain\s+(why|how|what|ownership|lifetimes)|what is the difference|write a \d+-line)\b/i.test(
+    query
+  );
   if (!hasTheorySignal) return false;
 
   const hasActionSignal =
-    /\b(fix|scan|audit|deploy|debug|profile|migrate|configure|inspect|remove|strip|clean|rotate|shrink|render|visualize|проверь|найди|удали|настрой|исправь|помоги)\b/i.test(
+    /\b(fix|scan|audit|deploy|debug|profile|migrate|configure|inspect|remove|strip|clean|rotate|shrink|render|visualize)\b/i.test(
       query
     ) || /\.(ts|js|py|rs|go|toml|yaml|yml|json|sql|pdb|mmcif|env)\b/i.test(query);
   return !hasActionSignal;
 }
 
 function hasMultiIntentConnectors(query: string): boolean {
-  return /\b(and|then|also|plus|и|а также|та|і)\b|[,;+]/i.test(query);
+  return /\b(and|then|also|plus)\b|[,;+]/i.test(query);
 }
 
 function isEditDistanceOne(a: string, b: string): boolean {
@@ -466,7 +451,7 @@ function sanitizeQueryForLexicalRouting(query: string): string {
     return ` ${cleanHost.replace(/\./g, ' ')} `;
   });
 
-  // Replace Windows/POSIX file paths with just the lowercase file extension / basename token (drop folder names like "Telegram Desktop")
+  // Replace Windows/POSIX file paths with just the lowercase file extension token (drop folder names)
   return noUrls.replace(/[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n]+\\)+([^\\/:*?"<>|\r\n]+)/g, (_full, leaf: string) => {
     const ext = path.extname(leaf).replace(/^\./, '').toLowerCase();
     return ext ? ` ${ext} ` : ' ';

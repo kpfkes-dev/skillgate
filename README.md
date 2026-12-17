@@ -29,8 +29,8 @@
   User Prompt
        │
        ├──► Hook Mode (Claude Code / OpenCode: UserPromptSubmit)
-       │       └─ <1 ms BM25 + cross-lingual gate ──► injects 0-2 matches into turn context
-       │                                              (returns {} on generic coding questions)
+       │       └─ <1 ms BM25 + shorthand gate ──► injects 0-2 matches into turn context
+       │                                         (returns {} on generic coding questions)
        │
        └──► MCP Mode (Antigravity / Codex / Pi / Claude Code)
                ├─ skillgate_route / skillgate_get / skillgate_catalog (skills, rules, subagents)
@@ -46,7 +46,7 @@
 - **Multi-IDE discovery**: Indexes `SKILL.md`, `agents/*.md`, `rules/*.md`, `AGENTS.md`, `CLAUDE.md`, and `mcp_config.json`/`.mcp.json` across `~/.claude`, `~/.codex`, `~/.gemini/config`, `~/.agents`, `~/.config/opencode`, `~/.pi`, and project directories.
 - **Secret-safe scanner**: Extracts only capability names, descriptions, paths, and transport types; environment variables and auth headers in MCP configs are never read or stored.
 - **Negative-query gate**: Generic programming questions (e.g. `Promise.all`, `Mutex vs RwLock`, `LEFT JOIN`, `git rebase`) inject **0** capabilities instead of polluting context with false positives.
-- **Cross-lingual routing**: Matches both English technical queries and non-English intent phrases (RU/UK technical stems) without embeddings.
+- **Typo & CLI shorthand resilience**: Slot-capped BM25 with Damerau-Levenshtein edit-distance-1 recovery and technical shorthand expansion (`pg`, `k8s`, `tf`, `oom`, `tg`, `yt`) without embeddings.
 
 ---
 
@@ -58,20 +58,20 @@ All numbers below are reproducible from the included 102-capability demo corpus 
 
 Measured directly via Google Gemini `generateContent` `usageMetadata.promptTokenCount` across 10 representative tasks (`skillgate eval-llm --demo`):
 
-| Case               | Category    | Expected               | Baseline Pick          | SkillGate Pick         | Baseline Tok | SkillGate Tok |  Saved |
-| :----------------- | :---------- | :--------------------- | :--------------------- | :--------------------- | -----------: | ------------: | -----: |
-| `exp-gitleaks`     | explicit    | `gitleaks-scanner`     | `gitleaks-scanner`     | `gitleaks-scanner`     |        3,497 |           245 | -93.0% |
-| `exp-yagni`        | explicit    | `minimalist-yagni`     | `minimalist-yagni`     | `minimalist-yagni`     |        3,495 |           230 | -93.4% |
-| `exp-postgres-mig` | explicit    | `postgres-migrations`  | `postgres-migrations`  | `postgres-migrations`  |        3,494 |           187 | -94.6% |
-| `ru-secrets`       | implicit-ru | `gitleaks-scanner`     | `gitleaks-scanner`     | `gitleaks-scanner`     |        3,507 |           322 | -90.8% |
-| `ru-tv-debloat`    | implicit-ru | `android-tv-debloat`   | `android-tv-debloat`   | `android-tv-debloat`   |        3,502 |           378 | -89.2% |
-| `ru-telegram`      | implicit-ru | `telegram-mtproto`     | `telegram-mtproto`     | `telegram-mtproto`     |        3,501 |           201 | -94.3% |
-| `ru-debug`         | implicit-ru | `root-cause-debugger`  | `root-cause-debugger`  | `root-cause-debugger`  |        3,503 |           274 | -92.2% |
-| `ru-sourcing`      | implicit-ru | `marketplace-sourcing` | `marketplace-sourcing` | `marketplace-sourcing` |        3,503 |           207 | -94.1% |
-| `ru-reverse`       | implicit-ru | `binary-reverse-kit`   | `binary-reverse-kit`   | `binary-reverse-kit`   |        3,502 |           348 | -90.1% |
-| `neg-promise-all`  | negative    | `none`                 | `none`                 | `none`                 |        3,501 |            92 | -97.4% |
+| Case               | Category | Expected               | Baseline Pick          | SkillGate Pick         | Baseline Tok | SkillGate Tok |  Saved |
+| :----------------- | :------- | :--------------------- | :--------------------- | :--------------------- | -----------: | ------------: | -----: |
+| `exp-gitleaks`     | explicit | `gitleaks-scanner`     | `gitleaks-scanner`     | `gitleaks-scanner`     |        3,497 |           245 | -93.0% |
+| `exp-yagni`        | explicit | `minimalist-yagni`     | `minimalist-yagni`     | `minimalist-yagni`     |        3,495 |           230 | -93.4% |
+| `exp-postgres-mig` | explicit | `postgres-migrations`  | `postgres-migrations`  | `postgres-migrations`  |        3,494 |           327 | -90.6% |
+| `imp-secrets`      | implicit | `gitleaks-scanner`     | `gitleaks-scanner`     | `gitleaks-scanner`     |        3,501 |           249 | -92.9% |
+| `imp-tv-debloat`   | implicit | `android-tv-debloat`   | `android-tv-debloat`   | `android-tv-debloat`   |        3,503 |           379 | -89.2% |
+| `imp-telegram`     | implicit | `telegram-mtproto`     | `telegram-mtproto`     | `telegram-mtproto`     |        3,497 |           197 | -94.4% |
+| `imp-debug`        | implicit | `root-cause-debugger`  | `root-cause-debugger`  | `root-cause-debugger`  |        3,496 |           267 | -92.4% |
+| `imp-sourcing`     | implicit | `marketplace-sourcing` | `marketplace-sourcing` | `marketplace-sourcing` |        3,494 |           198 | -94.3% |
+| `imp-reverse`      | implicit | `binary-reverse-kit`   | `binary-reverse-kit`   | `binary-reverse-kit`   |        3,494 |           340 | -90.3% |
+| `neg-promise-all`  | negative | `none`                 | `none`                 | `none`                 |        3,498 |            89 | -97.5% |
 
-- **Average API `promptTokenCount`**: `3,501` -> `248` (**-92.9%**)
+- **Average API `promptTokenCount`**: `3,497` -> `252` (**-92.8%**)
 - **Selection Accuracy**: Baseline `100%` (10/10) vs SkillGate `100%` (10/10)
 - Full log: [`LLM_BENCHMARK.md`](./LLM_BENCHMARK.md)
 
@@ -83,10 +83,10 @@ Measured directly via Google Gemini `generateContent` `usageMetadata.promptToken
 | :-------------------------------------- | :--------------------------------------------------- |
 | Indexed capabilities                    | 102 (`85` skills, `8` rules, `5` subagents, `4` MCP) |
 | Naive baseline footprint                | 7,013 tokens                                         |
-| Average SkillGate footprint             | 582 tokens (**-91.7%**)                              |
-| Recall@1 / Recall@3                     | 96.9% / 100.0%                                       |
+| Average SkillGate footprint             | 581 tokens (**-91.7%**)                              |
+| Recall@1 / Recall@3                     | 100.0% / 100.0%                                      |
 | Negative rejection (10 generic prompts) | 100.0% (0 false positives)                           |
-| Routing latency (p50 / p95)             | 0.41 ms / 1.06 ms                                    |
+| Routing latency (p50 / p95)             | 0.32 ms / 0.82 ms                                    |
 
 Full 42-case breakdown: [`BENCHMARK.md`](./BENCHMARK.md).
 
@@ -96,19 +96,19 @@ A deliberately hostile benchmark built to break lexical routing (`500` capabilit
 
 | Category                    | Passed | Pass Rate | Avg Routed Tok | What it tests |
 | :-------------------------- | -----: | --------: | -------------: | :------------ |
-| `near-duplicate`            |  10/10 |    100.0% |            514 | Picking the exact Postgres/Auth sibling among 15 lookalikes |
+| `near-duplicate`            |  10/10 |    100.0% |            507 | Picking the exact Postgres/Auth sibling among 15 lookalikes |
 | `multi-intent` (ALL hit)    |  10/10 |    100.0% |            618 | Composite prompts requiring 2-3 tools simultaneously |
-| `typo-noise`                |  10/10 |    100.0% |            494 | Misspelled queries (`gitleks`, `terafrom`, `netlfy`, `semgrp`) |
-| `ru-uk-slang`               |  10/10 |    100.0% |            889 | Messy Russian/Ukrainian phrasing with zero English keywords |
+| `typo-noise`                |  10/10 |    100.0% |            475 | Misspelled queries (`gitleks`, `terafrom`, `netlfy`, `semgrp`) |
+| `noisy-slang`               |  10/10 |    100.0% |            747 | Terse CLI shorthand & noisy developer phrasing (`chk`, `k8s`, `pg`, `w/`) |
 | `poisoned-negative`         |  10/10 |    100.0% |            380 | Buzzword-laden conceptual questions + explicit opt-out traps |
-| `semantic-paraphrase`       |   8/10 |     80.0% |            840 | Zero-keyword paraphrases where neither tool nor domain name appears |
-| **Total (60 brutal cases)** | **58/60** | **96.7%** | **623 (-97.0%)** | `p50: 0.97 ms` / `p95: 5.61 ms` / `p99: 11.59 ms` (max `2,961` tok) |
+| `semantic-paraphrase`       |   8/10 |     80.0% |            831 | Zero-keyword paraphrases where neither tool nor domain name appears |
+| **Total (60 brutal cases)** | **58/60** | **96.7%** | **593 (-97.2%)** | `p50: 0.8 ms` / `p95: 4.27 ms` / `p99: 11.82 ms` (max `2,961` tok) |
 
-**Scale curve (`100` -> `3,000` capabilities):** at `3,000` installed capabilities (`125,645` baseline startup tokens), index compile takes `47.43 ms`, routing `p95` stays `11.19 ms`, recall holds at `96.0%`, and negative rejection remains `100.0%`.
+**Scale curve (`100` -> `3,000` capabilities):** at `3,000` installed capabilities (`125,645` baseline startup tokens), index compile takes `40.86 ms`, routing `p95` stays `9.95 ms`, recall holds at `96.0%`, and negative rejection remains `100.0%`.
 
 **Live Gemini `gemini-3.5-flash-lite` on the 500-capability haystack (`12` hardest cases, `~23,291` baseline system tokens):**
 
-- **Average API `promptTokenCount`**: `17,780` -> `263` (**-98.5%**)
+- **Average API `promptTokenCount`**: `17,779` -> `228` (**-98.7%**)
 - **Hard-case accuracy**: Full-haystack baseline `100.0%` (12/12) vs SkillGate `91.7%` (11/12) — the single miss (`sem-docker-fat`) is the exact same zero-keyword lexical boundary documented below.
 
 Full unredacted failure log & tables: [`BRUTAL_BENCHMARK.md`](./BRUTAL_BENCHMARK.md).

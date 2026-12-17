@@ -112,7 +112,9 @@ async function callGemini(
       const json = (await res.json()) as GeminiGenerateResponse;
 
       if (res.status === 429 && attempt < 2) {
-        await sleep(5000 * (attempt + 1));
+        const match = json.error?.message?.match(/retry in\s+([\d.]+)s/i);
+        const waitMs = match ? Math.ceil((Number(match[1]) + 2) * 1000) : 25000 * (attempt + 1);
+        await sleep(waitMs);
         continue;
       }
 
@@ -166,7 +168,7 @@ export async function runGeminiLlmEval(
   const sourceCases = options.cases ?? DEFAULT_EVAL_CASES;
   const featured = sourceCases.filter((c) => c.featuredInReadme);
   const cases: EvalCase[] = (featured.length > 0 ? featured : sourceCases).slice(0, options.limit ?? 10);
-  const delayMs = options.delayMs ?? 450;
+  const delayMs = options.delayMs ?? 4500;
 
   const rows: LlmEvalRow[] = [];
 

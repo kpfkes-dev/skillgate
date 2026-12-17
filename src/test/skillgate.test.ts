@@ -94,8 +94,8 @@ test('CapabilityRouter selects matching skill and rejects generic queries', () =
   assert.equal(secRes.matches[0]?.entry.name, 'gitleaks-scanner');
   assert.ok(secRes.savedPct > 90);
 
-  const ruRes = router.route('Удали рекламу с приставки Android TV по Wi-Fi');
-  assert.equal(ruRes.matches[0]?.entry.name, 'cleanyourtv');
+  const tvRes = router.route('Debloat ads from my Android TV streaming box over Wi-Fi');
+  assert.equal(tvRes.matches[0]?.entry.name, 'cleanyourtv');
 
   const negRes = router.route('Explain the difference between Promise.all and Promise.race');
   assert.equal(negRes.matches.length, 0);
@@ -208,9 +208,9 @@ rl.on('line', (line) => {
   }
 });
 
-test('estimateTokens returns positive counts for EN and Cyrillic text', () => {
+test('estimateTokens returns positive counts for short and multi-byte text', () => {
   assert.ok(estimateTokens('hello world') > 0);
-  assert.ok(estimateTokens('привет мир проверка токенов') > 4);
+  assert.ok(estimateTokens('progressive context routing for developer tooling') > 4);
 });
 
 test('CapabilityRouter bounds oversized bodies within maxTokens and resists repeated-word/typo traps', () => {
@@ -237,11 +237,11 @@ test('CapabilityRouter bounds oversized bodies within maxTokens and resists repe
   assert.equal(typo.matches[0]?.entry.name, 'gitleaks-scanner');
 
   // 5. URLs and Windows folder paths must not leak fake short skill names or folder-name triggers
-  const ytUrl = router.route('https://youtu.be/XEiPc_UvHOA?si=AbCdEfGh123 сделай конспект быстро');
+  const ytUrl = router.route('https://youtu.be/XEiPc_UvHOA?si=AbCdEfGh123 summarize this video quickly');
   assert.ok(!ytUrl.matches.some((m) => m.entry.name === 'uv'));
 
-  const googleSheet = router.route('Короче, надо быстро сделать таблицу, Google-таблицу для расписания уроков');
-  assert.ok(!googleSheet.matches.some((m) => /postgres|database/i.test(m.entry.name)));
+  const filePathTrap = router.route('Check D:\\Downloads\\Telegram Desktop\\meeting-notes.docx for typos');
+  assert.ok(!filePathTrap.matches.some((m) => /telegram/i.test(m.entry.name)));
 });
 
 test('McpProxyPool deduplicates concurrent initialize calls', async () => {

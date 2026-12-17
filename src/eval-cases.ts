@@ -1,6 +1,6 @@
 export interface EvalCase {
   id: string;
-  category: 'explicit' | 'implicit-ru' | 'disambiguation' | 'negative';
+  category: 'explicit' | 'implicit' | 'disambiguation' | 'negative';
   query: string;
   /** Expected capability names (at least one must appear in top-K). Empty array = negative case (must match 0). */
   expectedAnyOf: string[];
@@ -77,96 +77,96 @@ export const DEFAULT_EVAL_CASES: EvalCase[] = [
     expectedAnyOf: ['archify'],
   },
 
-  // --- 2. Implicit / Multilingual RU-UK without exact skill names (14 cases) ---
+  // --- 2. Implicit / Paraphrased Intent without exact skill names (14 cases) ---
   {
-    id: 'ru-secrets',
-    category: 'implicit-ru',
-    query: 'Глянь перед пушем, не утекли ли ключи и токены в .env или коммитах',
+    id: 'imp-secrets',
+    category: 'implicit',
+    query: 'Before pushing this branch, check if any API keys or tokens leaked into .env or commits',
     expectedAnyOf: ['gitleaks-scanner'],
     projectFiles: ['.env'],
     featuredInReadme: true,
   },
   {
-    id: 'ru-cleantv',
-    category: 'implicit-ru',
-    query: 'Удали рекламу и системный мусор с приставки Xiaomi Android TV по Wi-Fi',
+    id: 'imp-cleantv',
+    category: 'implicit',
+    query: 'Remove ad-heavy launcher and manufacturer telemetry bloatware from my Xiaomi Android TV over Wi-Fi',
     expectedAnyOf: ['cleanyourtv'],
     featuredInReadme: true,
   },
   {
-    id: 'ru-telegram',
-    category: 'implicit-ru',
-    query: 'Вытащи последние сообщения из канала в телеграме и сделай дайджест',
+    id: 'imp-telegram',
+    category: 'implicit',
+    query: 'Pull recent messages from this Telegram channel and summarize a digest via MTProto',
     expectedAnyOf: ['telegram-manager'],
     featuredInReadme: true,
   },
   {
-    id: 'ru-email',
-    category: 'implicit-ru',
-    query: 'Почисти входящие письма на гмейле от рассылок и спама через IMAP',
+    id: 'imp-email',
+    category: 'implicit',
+    query: 'Clean up Gmail inbox newsletters and batch-delete spam over IMAP',
     expectedAnyOf: ['email-manager'],
   },
   {
-    id: 'ru-debug',
-    category: 'implicit-ru',
-    query: 'Процесс периодически зависает и ловит race condition, найди корневую причину',
+    id: 'imp-debug',
+    category: 'implicit',
+    query: 'Worker process intermittently stalls with a race condition under load, isolate root cause',
     expectedAnyOf: ['debugger-auditor', 'diagnosing-bugs'],
     featuredInReadme: true,
   },
   {
-    id: 'ru-1688',
-    category: 'implicit-ru',
-    query: 'Посчитай полную смету доставки партии товара с 1688 в Украину через Meest с таможней',
+    id: 'imp-sourcing',
+    category: 'implicit',
+    query: 'Calculate landed freight delivery costs with volumetric weight and customs VAT for cargo',
     expectedAnyOf: ['1688-sourcing-calc'],
     featuredInReadme: true,
   },
   {
-    id: 'ru-ua-prices',
-    category: 'implicit-ru',
-    query: 'Сравни цены на роутер на Розетке, Проме и Хотлайне',
+    id: 'imp-prices',
+    category: 'implicit',
+    query: 'Compare electronics retail SKU prices, warranty tiers, and stock availability across marketplaces',
     expectedAnyOf: ['ua-product-search'],
   },
   {
-    id: 'ru-animation',
-    category: 'implicit-ru',
-    query: 'У меня есть запись экрана с анимацией карточки, разбери тайминги и сделай так же в CSS/GSAP',
+    id: 'imp-animation',
+    category: 'implicit',
+    query: 'Analyze this card animation screen recording, extract easing curves, and recreate in GSAP',
     expectedAnyOf: ['analyze', 'recreate', 'motiscope-recreate', 'motiscope-analyze'],
   },
   {
-    id: 'ru-reverse',
-    category: 'implicit-ru',
-    query: 'Нужно декомпилировать бинарник и отследить нативные вызовы через Frida',
+    id: 'imp-reverse',
+    category: 'implicit',
+    query: 'Decompile this stripped binary and trace native calls dynamically using Frida',
     expectedAnyOf: ['reverse-engineer-anything'],
     featuredInReadme: true,
   },
   {
-    id: 'ru-voiceover',
-    category: 'implicit-ru',
-    query: 'Сгенерируй качественную озвучку диктором для рекламного ролика',
+    id: 'imp-voiceover',
+    category: 'implicit',
+    query: 'Generate studio narrator voiceover narration track with pacing checks',
     expectedAnyOf: ['elevenlabs-remotion', 'fal-audio-generation'],
   },
   {
-    id: 'ru-protein-msa',
-    category: 'implicit-ru',
-    query: 'Выровняй 20 белковых последовательностей чтобы проверить консервативность домена',
+    id: 'imp-protein-msa',
+    category: 'implicit',
+    query: 'Run multiple sequence alignment on 20 protein FASTA families to spot conserved domains',
     expectedAnyOf: ['protein-sequence-msa'],
   },
   {
-    id: 'ru-cost',
-    category: 'implicit-ru',
-    query: 'Посчитай расход токенов и стоимость сессий в моих AI-агентах',
+    id: 'imp-cost',
+    category: 'implicit',
+    query: 'Audit how many AI coding tokens and session spend I burned across IDE agents',
     expectedAnyOf: ['codeburn'],
   },
   {
-    id: 'ru-history',
-    category: 'implicit-ru',
-    query: 'Восстанови и экспортируй всю историю диалога из базы sqlite после компакции',
+    id: 'imp-history',
+    category: 'implicit',
+    query: 'Decode and export full agent session transcripts from local SQLite after compaction',
     expectedAnyOf: ['antigravity-history-decoder'],
   },
   {
-    id: 'ru-skill-creator',
-    category: 'implicit-ru',
-    query: 'Спроектируй, напиши и провалидируй новый скилл с нуля',
+    id: 'imp-skill-creator',
+    category: 'implicit',
+    query: 'Design, author, and validate a reusable SKILL.md agent package from scratch',
     expectedAnyOf: ['skill-creator'],
   },
 
@@ -226,7 +226,7 @@ export const DEFAULT_EVAL_CASES: EvalCase[] = [
   {
     id: 'neg-promise-all',
     category: 'negative',
-    query: 'Объясни разницу между Promise.all и Promise.allSettled в JavaScript',
+    query: 'Explain the difference between Promise.all and Promise.allSettled in JavaScript',
     expectedAnyOf: [],
     featuredInReadme: true,
   },
@@ -239,7 +239,7 @@ export const DEFAULT_EVAL_CASES: EvalCase[] = [
   {
     id: 'neg-sql-join',
     category: 'negative',
-    query: 'Напиши SQL-запрос с LEFT JOIN чтобы найти пользователей без заказов',
+    query: 'Write an SQL LEFT JOIN query to find users with zero orders',
     expectedAnyOf: [],
   },
   {
@@ -251,7 +251,7 @@ export const DEFAULT_EVAL_CASES: EvalCase[] = [
   {
     id: 'neg-css-grid',
     category: 'negative',
-    query: 'Как отцентрировать div по вертикали и горизонтали через CSS Flexbox?',
+    query: 'How do I vertically and horizontally center a div using CSS Flexbox?',
     expectedAnyOf: [],
   },
   {
@@ -263,7 +263,7 @@ export const DEFAULT_EVAL_CASES: EvalCase[] = [
   {
     id: 'neg-http-status',
     category: 'negative',
-    query: 'В чём разница между HTTP 401 и 403?',
+    query: 'What is the conceptual difference between HTTP 401 and 403?',
     expectedAnyOf: [],
   },
   {
@@ -275,7 +275,7 @@ export const DEFAULT_EVAL_CASES: EvalCase[] = [
   {
     id: 'neg-docker-port',
     category: 'negative',
-    query: 'Как пробросить порт 8080 контейнера наружу в docker run?',
+    query: 'How do I publish container port 8080 to localhost in docker run?',
     expectedAnyOf: [],
   },
   {

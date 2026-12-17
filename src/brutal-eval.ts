@@ -9,7 +9,7 @@ export type BrutalCategory =
   | 'near-duplicate'
   | 'multi-intent'
   | 'typo-noise'
-  | 'ru-uk-slang'
+  | 'noisy-slang'
   | 'poisoned-negative';
 
 export interface BrutalCase {
@@ -924,67 +924,67 @@ export const BRUTAL_CASES: BrutalCase[] = [
     expected: ['semgrep-sast-ci'],
   },
 
-  // --- Category 5: Russian & Ukrainian Messy Developer Queries ---
+  // --- Category 5: Messy Developer Slang & CLI Shorthand ---
   {
-    id: 'ru-heap-leak',
-    category: 'ru-uk-slang',
-    query: 'почему в ноде постоянно растёт память хипа и сервер падает',
+    id: 'slang-heap-leak',
+    category: 'noisy-slang',
+    query: 'why does node proc heap rss keep climbing til server dies',
     expected: ['node-heap-leak-profiler'],
     liveLlm: true,
   },
   {
-    id: 'ru-k8s-137',
-    category: 'ru-uk-slang',
-    query: 'поды в кубере умирают с ошибкой 137 не хватает памяти',
+    id: 'slang-k8s-137',
+    category: 'noisy-slang',
+    query: 'k8s pods dying w/ exit 137 oom out of memory',
     expected: ['k8s-oomkill-triage'],
   },
   {
-    id: 'ru-docker-cve',
-    category: 'ru-uk-slang',
-    query: 'проверь докер образ на критические уязвимости перед релизом',
+    id: 'slang-docker-cve',
+    category: 'noisy-slang',
+    query: 'chk docker img for crit cves b4 release',
     expected: ['trivy-container-cve', 'gitleaks-scanner'],
   },
   {
-    id: 'ru-secrets-push',
-    category: 'ru-uk-slang',
-    query: 'проверь историю гита не утекли ли апи ключи и пароли перед пушем',
+    id: 'slang-secrets-push',
+    category: 'noisy-slang',
+    query: 'gonna push branch chk git hist for leaked apikeys or creds',
     expected: ['gitleaks-scanner'],
   },
   {
-    id: 'ru-token-cost',
-    category: 'ru-uk-slang',
-    query: 'помоги сэкономить токены и посмотреть сколько я потратил за сессии',
+    id: 'slang-token-cost',
+    category: 'noisy-slang',
+    query: 'help cut token burn n see how much $$$ i spent across coding sessions',
     expected: ['llm-token-spend-tracker'],
     liveLlm: true,
   },
   {
-    id: 'ru-pg-index',
-    category: 'ru-uk-slang',
-    query: 'запрос в постгресе сканирует всю таблицу целиком, как ускорить без блокировки',
+    id: 'slang-pg-index',
+    category: 'noisy-slang',
+    query: 'pg query doing full seq scan on huge tbl need btree index no locks',
     expected: ['pg-index-advisor', 'pg-zero-downtime-migration'],
   },
   {
-    id: 'uk-yagni',
-    category: 'ru-uk-slang',
-    query: 'зроби ревю коду і прибери зайвий оверинжиніринг та мертві абстракції',
+    id: 'slang-yagni',
+    category: 'noisy-slang',
+    query: 'pls review codebase n strip overengineered wrappers dead abstractions yagni',
     expected: ['yagni-code-simplifier'],
   },
   {
-    id: 'ru-rust-hang',
-    category: 'ru-uk-slang',
-    query: 'асинхронные задачи на расте в токио намертво зависают на дедлоке',
+    id: 'slang-rust-hang',
+    category: 'noisy-slang',
+    query: 'rust tokio async tasks deadlocking forever on mutex await',
     expected: ['rust-tokio-deadlock'],
   },
   {
-    id: 'uk-cors',
-    category: 'ru-uk-slang',
-    query: 'браузер блокує запит на префлайт OPTIONS корс помилка з куками',
+    id: 'slang-cors',
+    category: 'noisy-slang',
+    query: 'browser blocking preflight OPTIONS cors w/ credentials failing',
     expected: ['cors-preflight-debug'],
   },
   {
-    id: 'ru-bio-3d',
-    category: 'ru-uk-slang',
-    query: 'покажи 3д структуру белка из pdb файла с подсветкой остатков',
+    id: 'slang-bio-3d',
+    category: 'noisy-slang',
+    query: 'show 3d protein struct from mmcif pdb file w/ highlighted residues',
     expected: ['biomolecular-mmcif-viewer'],
   },
 
@@ -1046,9 +1046,9 @@ export const BRUTAL_CASES: BrutalCase[] = [
     expected: [],
   },
   {
-    id: 'neg-trap-ru',
+    id: 'neg-trap-tcp',
     category: 'poisoned-negative',
-    query: 'Объясни в двух словах теорию почему TCP использует трёхстороннее рукопожатие.',
+    query: 'Explain briefly in theory why TCP uses a three-way handshake instead of a single packet.',
     expected: [],
   },
 ];
@@ -1106,7 +1106,7 @@ export function runBrutalBenchmark(options: { includeScale?: boolean } = {}): Br
     'near-duplicate',
     'multi-intent',
     'typo-noise',
-    'ru-uk-slang',
+    'noisy-slang',
     'poisoned-negative',
   ];
 
