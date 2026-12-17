@@ -83,7 +83,7 @@ async function handleRpcMethod(
     return {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
-      serverInfo: { name: 'skillgate', version: '0.2.0' },
+      serverInfo: { name: 'skillgate', version: '0.2.1' },
     };
   }
 
@@ -215,7 +215,7 @@ async function handleRpcMethod(
 
       const blocks = res.matches.map(
         (m, idx) =>
-          `## [${idx + 1}] ${m.entry.name} (${m.entry.kind}, score=${m.score}, reason=${m.reason})\nPath: ${m.entry.path}\n\n${m.entry.body}`
+          `## [${idx + 1}] ${m.entry.name} (${m.entry.kind}, score=${m.score}, reason=${m.reason})\nPath: ${m.entry.path}\n\n${m.deliveredBody ?? m.entry.body}`
       );
       const header = `Routed ${res.matches.length} capabilities in ${res.latencyMs} ms (tokens: ${res.routedTokens} vs baseline ${res.baselineTokens}, saved ${res.savedPct}%).\n\n`;
       return {

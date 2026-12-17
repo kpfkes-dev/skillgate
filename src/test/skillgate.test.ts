@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { buildAdversarialCorpus, runBrutalBenchmark } from '../brutal-eval.js';
 import { parseMarkdownFrontmatter } from '../frontmatter.js';
 import { McpProxyPool } from '../mcp-proxy.js';
 import { CapabilityRouter } from '../router.js';
@@ -210,4 +211,75 @@ rl.on('line', (line) => {
 test('estimateTokens returns positive counts for EN and Cyrillic text', () => {
   assert.ok(estimateTokens('hello world') > 0);
   assert.ok(estimateTokens('привет мир проверка токенов') > 4);
+});
+
+test('CapabilityRouter bounds oversized bodies within maxTokens and resists repeated-word/typo traps', () => {
+  const index = buildAdversarialCorpus(500);
+  const router = new CapabilityRouter(index);
+
+  // 1. Giant 10k-token skill must be truncated cleanly below maxTokens
+  const giant = router.route('render interactive 3D protein structure from mmcif coordinates', { maxTokens: 1500 });
+  assert.equal(giant.matches[0]?.entry.name, 'biomolecular-mmcif-viewer');
+  assert.equal(giant.matches[0]?.truncated, true);
+  assert.match(giant.matches[0]?.deliveredBody ?? '', /Truncated by SkillGate/);
+  assert.ok(giant.routedTokens <= 2000);
+
+  // 2. Repeated word "git" must NOT inflate partial name-token coverage on conceptual questions
+  const negGit = router.route('Conceptually what is the difference between git merge and git rebase in a commit DAG?');
+  assert.equal(negGit.matches.length, 0);
+
+  // 3. Explicit tool opt-out bypasses matching even when exact skill name appears
+  const optOut = router.route('Do not run gitleaks-scanner; explain secret scanning generally.');
+  assert.equal(optOut.matches.length, 0);
+
+  // 4. Edit-distance-1 typo recovery on long unknown terms
+  const typo = router.route('gitleks chek repo befor push');
+  assert.equal(typo.matches[0]?.entry.name, 'gitleaks-scanner');
+});
+
+test('McpProxyPool deduplicates concurrent initialize calls', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'skillgate-conc-test-'));
+  try {
+    const mockScript = path.join(tmpDir, 'mock-init-count.mjs');
+    fs.writeFileSync(
+      mockScript,
+      `import readline from 'node:readline';
+let initCount = 0;
+const rl = readline.createInterface({ input: process.stdin });
+rl.on('line', (line) => {
+  const req = JSON.parse(line);
+  if (req.id === undefined) return;
+  if (req.method === 'initialize') {
+    initCount++;
+    setTimeout(() => {
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { protocolVersion: '2024-11-05', capabilities: { tools: {} } } }) + '\\n');
+    }, 30);
+  } else if (req.method === 'tools/list') {
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { tools: [{ name: 'init_count_' + initCount }] } }) + '\\n');
+  }
+});`,
+      'utf8'
+    );
+    const cfgPath = path.join(tmpDir, 'mcp_config.json');
+    fs.writeFileSync(
+      cfgPath,
+      JSON.stringify({ mcpServers: { conc: { command: process.execPath, args: [mockScript] } } }),
+      'utf8'
+    );
+
+    const pool = new McpProxyPool({ configPaths: [cfgPath] });
+    const [r1, r2] = await Promise.all([pool.listTools('conc'), pool.listTools('conc')]);
+    assert.equal(r1.tools[0]?.name, 'init_count_1');
+    assert.equal(r2.tools[0]?.name, 'init_count_1');
+    pool.closeAll();
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Brutal 500-skill adversarial suite preserves multi-intent, near-duplicate, and bounded latency guarantees', () => {
+  const rep = runBrutalBenchmark({ includeScale: false });
+  assert.ok(rep.overallPassPct >= 90, `Expected >=90% brutal pass rate, got ${rep.overallPassPct}%`);
+  assert.ok(rep.maxRoutedTokens <= 3000, `Expected bounded max routed tokens <= 3000, got ${rep.maxRoutedTokens}`);
+  assert.ok(rep.p95LatencyMs < 15, `Expected p95 < 15ms, got ${rep.p95LatencyMs}ms`);
 });

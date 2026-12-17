@@ -8,17 +8,22 @@ export interface SynonymRule {
 }
 
 export const SYNONYM_RULES: SynonymRule[] = [
-  // Security & Secrets (avoid bare "токен"/"token" colliding with LLM token cost tracking)
+  // Security & Secrets
   { pattern: /^(утеч|утек|секрет|парол|креденш|ключ|leak|secret|credential|gitleaks)/, terms: ['secret', 'leak', 'credential', 'gitleaks', 'env'] },
-  { pattern: /^(уязвим|пентест|взлом|аудит|безопасн|хакинг|pentest|vuln|security)/, terms: ['security', 'pentest', 'vulnerability', 'audit', 'semgrep', 'owasp'] },
+  { pattern: /^(уязвим|пентест|взлом|аудит|безопасн|хакинг|cve|pentest|vuln|security)/, terms: ['security', 'pentest', 'vulnerability', 'cve', 'audit', 'semgrep', 'owasp', 'trivy'] },
   { pattern: /^(малвар|вирус|песочниц|ioc|фишинг|malware|sandbox)/, terms: ['malware', 'sandbox', 'ioc', 'enrichment', 'pipeline'] },
   { pattern: /^(sast|dast|zap|codeql|semgrep)$/, terms: ['sast', 'dast', 'zap', 'semgrep', 'pipeline', 'github'] },
   { pattern: /^(guardrail|джейлбрейк|инъекц)/, terms: ['guardrails', 'llm', 'llama', 'nemo'] },
+  { pattern: /^(корс|cors|префлайт|preflight)/, terms: ['cors', 'preflight', 'origin', 'options', 'credentials'] },
 
-  // Code quality, review, debugging, TDD
-  { pattern: /^(ревью|упрост|оверинжинир|лишн|yagni|simplify|bloat)$/, terms: ['review', 'simplify', 'yagni', 'ponytail', 'over-engineering'] },
-  { pattern: /^(баг|отлад|зависа|падает|краш|рейс|дедлок|debug|diagnos|crash|stall|race|regression)/, terms: ['debug', 'diagnose', 'bug', 'root-cause', 'debugger', 'regression'] },
+  // Code quality, review, debugging, memory, TDD
+  { pattern: /^(ревью|ревю|упрост|оверинжинир|лишн|зайв|yagni|simplify|bloat)/, terms: ['review', 'simplify', 'yagni', 'ponytail', 'over-engineering'] },
+  { pattern: /^(баг|отлад|зависа|падает|умира|краш|рейс|дедлок|debug|diagnos|crash|stall|race)/, terms: ['debug', 'diagnose', 'bug', 'root-cause', 'debugger', 'deadlock'] },
+  { pattern: /^(памят|хип|утеч.*пам|oom|137|heap|memory)/, terms: ['memory', 'heap', 'leak', 'oomkilled', 'profiler'] },
+  { pattern: /^(докер|контейнер|образ|docker|container)/, terms: ['docker', 'container', 'image'] },
+  { pattern: /^(кубер|под|поды|k8s|kubernetes)/, terms: ['kubernetes', 'k8s', 'pod', 'oomkilled'] },
   { pattern: /^(тдд|tdd|red-green)$/, terms: ['tdd', 'test', 'integration', 'refactor'] },
+  { pattern: /^(раст|tokio|токио|асинхрон)/, terms: ['rust', 'tokio', 'async', 'deadlock'] },
 
   // Diagrams & UI
   { pattern: /^(диаграмм|схем|блок-схем|тополог|flowchart|diagram)/, terms: ['diagram', 'architecture', 'archify', 'svg', 'flow'] },
@@ -40,9 +45,9 @@ export const SYNONYM_RULES: SynonymRule[] = [
   { pattern: /^(телеграм|телега|канал|дайджест|telethon|mtproto|telegram)/, terms: ['telegram', 'mtproto', 'telethon', 'chat', 'channel', 'digest'] },
   { pattern: /^(почт|имейл|емейл|письм|спам|инбокс|гмейл|imap|smtp|gmail|email)/, terms: ['email', 'gmail', 'imap', 'smtp', 'spam', 'inbox'] },
 
-  // Cloud / Netlify
+  // Cloud / Netlify / DB
   { pattern: /^(деплой|хостинг|нетлифай|netlify)/, terms: ['netlify', 'deploy', 'build', 'preview', 'toml'] },
-  { pattern: /^(постгрес|миграц|drizzle|неон|supabase|postgres|database)/, terms: ['netlify-database', 'postgres', 'migrations', 'drizzle', 'database'] },
+  { pattern: /^(постгрес|миграц|индекс|таблиц|блокиров|drizzle|неон|supabase|postgres|database)/, terms: ['postgres', 'postgresql', 'migrations', 'index', 'database', 'drizzle'] },
   { pattern: /^(honeypot|submissions)/, terms: ['netlify-forms', 'form', 'submissions', 'spam'] },
   { pattern: /^(invalidate|purge|cdn)$/, terms: ['netlify-caching', 'cache', 'cdn', 'edge', 'edge-functions'] },
 
@@ -59,7 +64,7 @@ export const SYNONYM_RULES: SynonymRule[] = [
   { pattern: /^(цен|прайс|маркетплейс|розетк|хотлайн|алло|комфи|rozetka|hotline)/, terms: ['price', 'marketplace', 'retail', 'scraper', 'product', 'rozetka', 'prom'] },
 
   // Antigravity meta / tokens / skills / automation
-  { pattern: /^(расход|квот|стоимост|codeburn)/, terms: ['token', 'cost', 'usage', 'spend', 'codeburn'] },
+  { pattern: /^(расход|квот|стоимост|сэконом|эконом|потрат|токен|сесси|codeburn)/, terms: ['token', 'cost', 'usage', 'spend', 'codeburn'] },
   { pattern: /^(истор|компакц|антигравит)/, terms: ['history', 'conversation', 'decode', 'export', 'antigravity-history-decoder'] },
   { pattern: /^(скилл|skill|плагин|plugin)/, terms: ['skill-creator', 'skill', 'creator', 'architect', 'validate'] },
   { pattern: /^(расписан|крон|понедельник|уведомл)/, terms: ['schedule', 'cron', 'automation', 'recurring'] },

@@ -154,12 +154,33 @@ export class CapabilityRouter {
 
   public route(query: string, options: RouteOptions = {}): RouteResult {
     const start = performance.now();
+    const pinned = options.includePinned ? this.index.entries.filter((e) => e.pinned) : [];
+    const pinnedTokens = pinned.reduce((acc, e) => acc + e.tokensPromptHeader, 0);
+    const baselineTokens = this.index.baselineTotalTokens;
+
+    if (isExplicitToolOptOut(query)) {
+      return {
+        query,
+        matches: [],
+        pinned,
+        baselineTokens,
+        routedTokens: STATIC_GATEWAY_OVERHEAD_TOKENS + pinnedTokens,
+        savedTokens: Math.max(0, baselineTokens - (STATIC_GATEWAY_OVERHEAD_TOKENS + pinnedTokens)),
+        savedPct:
+          baselineTokens > 0
+            ? Number((((baselineTokens - (STATIC_GATEWAY_OVERHEAD_TOKENS + pinnedTokens)) / baselineTokens) * 100).toFixed(1))
+            : 0,
+        latencyMs: Number((performance.now() - start).toFixed(2)),
+      };
+    }
+
     const N = Math.max(1, this.docs.length);
     const adaptiveMinScore = options.minScore ?? Number((3.2 + Math.log2(Math.max(2, N)) * 1.15).toFixed(2));
     const maxResults = options.maxResults ?? 3;
     const maxTokens = options.maxTokens ?? 2600;
     const kindsSet = options.kinds ? new Set(options.kinds) : null;
-    const includePinned = options.includePinned ?? false;
+    const isConceptual = isConceptualQuestion(query) && (options.projectFiles?.length ?? 0) === 0;
+    const isMultiIntent = hasMultiIntentConnectors(query);
 
     const rawQueryTokens = tokenizeRaw(query);
     const baseTokens = rawQueryTokens.map(stemLight);
@@ -172,6 +193,14 @@ export class CapabilityRouter {
       expandedMap.set(stemmed, Math.max(expandedMap.get(stemmed) ?? 0, item.weight));
       expandedMap.set(item.term, Math.max(expandedMap.get(item.term) ?? 0, item.weight));
     }
+    // Typo resilience: if an unknown token (len >= 5) hits 0 vocabulary terms and didn't trigger synonyms, check edit-distance 1.
+    for (const tok of baseTokens) {
+      if (tok.length >= 5 && !this.df.has(tok)) {
+        for (const near of this.findEditDistanceOne(tok)) {
+          expandedMap.set(near, Math.max(expandedMap.get(near) ?? 0, 0.85));
+        }
+      }
+    }
     const expanded = Array.from(expandedMap.entries()).map(([term, weight]) => ({ term, weight }));
 
     const workspaceDomains = detectWorkspaceDomains(options.projectFiles ?? []);
@@ -182,7 +211,7 @@ export class CapabilityRouter {
 
     for (const doc of this.docs) {
       if (kindsSet && !kindsSet.has(doc.entry.kind)) continue;
-      if (doc.entry.pinned && !includePinned) continue;
+      if (doc.entry.pinned && !options.includePinned) continue;
 
       let bm25 = 0;
       let specificHits = 0;
@@ -214,7 +243,11 @@ export class CapabilityRouter {
         specificHits += 2;
         reason = 'exact-name';
       } else if (doc.nameTokens.size > 0) {
-        const nameHits = baseTokens.filter((t) => doc.nameTokens.has(t)).length;
+        const uniqueBaseTokens = new Set(baseTokens);
+        let nameHits = 0;
+        for (const t of uniqueBaseTokens) {
+          if (doc.nameTokens.has(t)) nameHits++;
+        }
         if (nameHits > 0 && nameHits === doc.nameTokens.size) {
           bonus += 12.0;
           specificHits += 2;
@@ -237,11 +270,13 @@ export class CapabilityRouter {
         bonus += 2.0;
       }
 
+      if (isConceptual && reason !== 'exact-name') continue;
+
       const kindMultiplier = doc.entry.kind === 'rule' ? 0.8 : 1.0;
       const finalScore = (bm25 + bonus) * kindMultiplier;
 
       // Require >= 2 specific term hits (or exact name/trigger) AND score >= adaptiveMinScore
-      // so isolated generic keywords ("git", "sql", "docker") never trigger false positives.
+      // so isolated generic keywords ("git", "sql", "docker") or textbook questions never trigger false positives.
       if (specificHits >= 2 && finalScore >= adaptiveMinScore) {
         scored.push({
           entry: doc.entry,
@@ -256,23 +291,27 @@ export class CapabilityRouter {
 
     const selected: RouteMatch[] = [];
     const topScore = scored[0]?.score ?? 0;
+    const dropoffRatio = isMultiIntent ? 0.28 : 0.5;
     let payloadTokens = 0;
 
     for (const candidate of scored) {
       if (selected.length >= maxResults) break;
-      if (selected.length > 0 && candidate.score < topScore * 0.5) break;
+      if (selected.length > 0 && candidate.score < Math.max(adaptiveMinScore, topScore * dropoffRatio)) break;
 
-      const entryCost = candidate.entry.tokensFull;
-      if (selected.length > 0 && payloadTokens + entryCost > maxTokens) continue;
+      const remaining = maxTokens - payloadTokens;
+      if (remaining < 120) break;
 
-      selected.push(candidate);
-      payloadTokens += entryCost;
+      const perSlotCap = isMultiIntent && selected.length === 0 ? Math.min(remaining, Math.max(900, Math.floor(maxTokens * 0.6))) : remaining;
+      const { body, tokens, truncated } = fitBodyToBudget(candidate.entry, perSlotCap);
+      selected.push({
+        ...candidate,
+        deliveredBody: body,
+        deliveredTokens: tokens,
+        truncated,
+      });
+      payloadTokens += tokens;
     }
 
-    const pinned = includePinned ? this.index.entries.filter((e) => e.pinned) : [];
-    const pinnedTokens = pinned.reduce((acc, e) => acc + e.tokensPromptHeader, 0);
-
-    const baselineTokens = this.index.baselineTotalTokens;
     const routedTokens = STATIC_GATEWAY_OVERHEAD_TOKENS + pinnedTokens + payloadTokens;
     const savedTokens = Math.max(0, baselineTokens - routedTokens);
     const savedPct = baselineTokens > 0 ? Number(((savedTokens / baselineTokens) * 100).toFixed(1)) : 0;
@@ -289,6 +328,105 @@ export class CapabilityRouter {
       latencyMs,
     };
   }
+
+  private findEditDistanceOne(queryToken: string): string[] {
+    const out: string[] = [];
+    const qLen = queryToken.length;
+    const qFirst = queryToken[0];
+    for (const term of this.df.keys()) {
+      if (Math.abs(term.length - qLen) > 1) continue;
+      if (term[0] !== qFirst && term[1] !== queryToken[1]) continue;
+      if (isEditDistanceOne(queryToken, term)) {
+        out.push(term);
+        if (out.length >= 4) break;
+      }
+    }
+    return out;
+  }
+}
+
+function isExplicitToolOptOut(query: string): boolean {
+  return (
+    /\b(do not|don't|dont)\s+(run|use|call|load|activate|trigger)\b/i.test(query) ||
+    /\bне\s+(запускай|вызывай|используй|подключай)\b/i.test(query)
+  );
+}
+
+function isConceptualQuestion(query: string): boolean {
+  const hasTheorySignal =
+    /\b(conceptually|theoretically|in theory|in general|mathematically|difference between|distinguish\b.*\bfrom|how does\b.*\bdiffer|why did\b.*\binstead of|explain\s+(why|how|what|ownership|lifetimes)|what is the difference|write a \d+-line)\b/i.test(
+      query
+    ) ||
+    /\b(теоретически|в теории|объясни\s+(в двух словах|концептуально|почему)|чем отличается|в чём разница)\b/i.test(query);
+  if (!hasTheorySignal) return false;
+
+  const hasActionSignal =
+    /\b(fix|scan|audit|deploy|debug|profile|migrate|configure|inspect|remove|strip|clean|rotate|shrink|render|visualize|проверь|найди|удали|настрой|исправь|помоги)\b/i.test(
+      query
+    ) || /\.(ts|js|py|rs|go|toml|yaml|yml|json|sql|pdb|mmcif|env)\b/i.test(query);
+  return !hasActionSignal;
+}
+
+function hasMultiIntentConnectors(query: string): boolean {
+  return /\b(and|then|also|plus|и|а также|та|і)\b|[,;+]/i.test(query);
+}
+
+function isEditDistanceOne(a: string, b: string): boolean {
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  if (la === lb) {
+    let diffs = 0;
+    for (let i = 0; i < la; i++) {
+      if (a[i] !== b[i]) {
+        // Check adjacent transposition (Damerau swap)
+        if (i + 1 < la && a[i] === b[i + 1] && a[i + 1] === b[i]) {
+          i++;
+          diffs++;
+        } else {
+          diffs++;
+        }
+        if (diffs > 1) return false;
+      }
+    }
+    return diffs === 1;
+  }
+  const shorter = la < lb ? a : b;
+  const longer = la < lb ? b : a;
+  let i = 0;
+  let j = 0;
+  let skipped = false;
+  while (i < shorter.length && j < longer.length) {
+    if (shorter[i] !== longer[j]) {
+      if (skipped) return false;
+      skipped = true;
+      j++;
+    } else {
+      i++;
+      j++;
+    }
+  }
+  return true;
+}
+
+function fitBodyToBudget(
+  entry: CapabilityEntry,
+  maxTokens: number
+): { body: string; tokens: number; truncated: boolean } {
+  if (entry.tokensFull <= maxTokens) {
+    return { body: entry.body, tokens: entry.tokensFull, truncated: false };
+  }
+  const headerOverhead = Math.max(16, entry.tokensFull - Math.ceil(entry.body.length / 4));
+  const allowedBodyChars = Math.max(240, (maxTokens - headerOverhead - 28) * 4);
+  const slice = entry.body.slice(0, allowedBodyChars);
+  const cleanCut = slice.lastIndexOf('\n');
+  const trimmed = cleanCut > allowedBodyChars * 0.5 ? slice.slice(0, cleanCut) : slice;
+  const body = `${trimmed}\n\n[Truncated by SkillGate to stay within token budget. Call skillgate_get("${entry.name}") for full instructions.]`;
+  return {
+    body,
+    tokens: Math.min(maxTokens, headerOverhead + Math.ceil(body.length / 4)),
+    truncated: true,
+  };
 }
 
 function hasWholePhrase(haystack: string, phrase: string): boolean {

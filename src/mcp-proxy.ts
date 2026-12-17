@@ -25,6 +25,7 @@ class StdioMcpClient {
   private nextId = 1;
   private pending = new Map<number, PendingRpc>();
   private initialized = false;
+  private initPromise: Promise<void> | null = null;
   private closed = false;
 
   constructor(
@@ -43,6 +44,10 @@ class StdioMcpClient {
       shell: useShell,
       env: { ...process.env, ...(config.env ?? {}) },
       windowsHide: true,
+    });
+
+    this.proc.stdin.on('error', (err) => {
+      this.rejectAll(new Error(`Upstream MCP "${this.name}" stdin error: ${err.message}`));
     });
 
     const rl = readline.createInterface({ input: this.proc.stdout, crlfDelay: Infinity });
@@ -70,22 +75,21 @@ class StdioMcpClient {
     });
 
     this.proc.on('exit', (code) => {
-      this.closed = true;
-      for (const [id, waiter] of this.pending.entries()) {
-        clearTimeout(waiter.timer);
-        waiter.reject(new Error(`Upstream MCP "${this.name}" exited (code=${code ?? 'null'}).`));
-        this.pending.delete(id);
-      }
+      this.rejectAll(new Error(`Upstream MCP "${this.name}" exited (code=${code ?? 'null'}).`));
     });
 
     this.proc.on('error', (err) => {
-      this.closed = true;
-      for (const [id, waiter] of this.pending.entries()) {
-        clearTimeout(waiter.timer);
-        waiter.reject(err);
-        this.pending.delete(id);
-      }
+      this.rejectAll(err);
     });
+  }
+
+  private rejectAll(err: Error): void {
+    this.closed = true;
+    for (const [id, waiter] of this.pending.entries()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(err);
+      this.pending.delete(id);
+    }
   }
 
   public isAlive(): boolean {
@@ -94,13 +98,23 @@ class StdioMcpClient {
 
   public async ensureInitialized(): Promise<void> {
     if (this.initialized) return;
-    await this.request('initialize', {
-      protocolVersion: '2024-11-05',
-      capabilities: {},
-      clientInfo: { name: 'skillgate-proxy', version: '0.2.0' },
-    });
-    this.notify('notifications/initialized', {});
-    this.initialized = true;
+    if (this.initPromise) return this.initPromise;
+
+    this.initPromise = (async () => {
+      try {
+        await this.request('initialize', {
+          protocolVersion: '2024-11-05',
+          capabilities: {},
+          clientInfo: { name: 'skillgate-proxy', version: '0.2.1' },
+        });
+        this.notify('notifications/initialized', {});
+        this.initialized = true;
+      } finally {
+        this.initPromise = null;
+      }
+    })();
+
+    return this.initPromise;
   }
 
   public notify(method: string, params: Record<string, unknown>): void {
@@ -127,7 +141,7 @@ class StdioMcpClient {
 
   public close(): void {
     if (this.closed) return;
-    this.closed = true;
+    this.rejectAll(new Error(`Upstream MCP "${this.name}" closed.`));
     try {
       this.proc.kill();
     } catch {

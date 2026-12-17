@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { renderBrutalMarkdown, runBrutalBenchmark, runBrutalGeminiEval } from './brutal-eval.js';
 import { loadCasesFile, renderBenchmarkSvg, renderMarkdownReport, runEvalSuite } from './eval.js';
 import { runPromptHook } from './hook.js';
 import { runGeminiLlmEval } from './llm-eval.js';
@@ -143,6 +144,57 @@ function main(): void {
     return;
   }
 
+  if (cmd === 'eval-brutal') {
+    const withLlm = args.includes('--with-llm');
+    const mdOut = getFlag(args, '--md') ?? path.join(process.cwd(), 'BRUTAL_BENCHMARK.md');
+    const model = getFlag(args, '--model');
+    const report = runBrutalBenchmark({ includeScale: true });
+
+    const finish = (llm?: Awaited<ReturnType<typeof runBrutalGeminiEval>>): void => {
+      fs.writeFileSync(mdOut, renderBrutalMarkdown(report, llm), 'utf8');
+      console.log(`Brutal Eval complete (${report.corpusSize} capabilities, ${report.baselineTotalTokens.toLocaleString()} startup tok, ${report.totalCases} cases):`);
+      console.log(`  Overall Pass Rate:   ${report.overallPassPct}% (${report.totalCases - report.failures.length}/${report.totalCases})`);
+      console.log(`  Avg / Max Routed:    ${report.avgRoutedTokens} / ${report.maxRoutedTokens} tok (-${report.avgSavedPct}%)`);
+      console.log(`  Latency p50/p95/p99: ${report.p50LatencyMs} / ${report.p95LatencyMs} / ${report.p99LatencyMs} ms`);
+      for (const c of report.byCategory) {
+        console.log(`  - ${c.category.padEnd(20)} ${c.passed}/${c.total} (${c.passPct}%)`);
+      }
+      console.log('Scale Curve:');
+      for (const s of report.scaleCurve) {
+        console.log(`  - N=${String(s.capabilities).padEnd(5)} tok=${String(s.baselineTokens).padEnd(7)} compile=${s.compileMs}ms p95=${s.p95Ms}ms recall=${s.recallPct}% neg=${s.negativePassPct}%`);
+      }
+      if (report.failures.length > 0) {
+        console.log(`\nFailures (${report.failures.length}):`);
+        for (const f of report.failures) {
+          console.log(`  FAIL ${f.id} [${f.category}]: ${f.reason}`);
+        }
+      }
+      if (llm) {
+        console.log(`\nLive Gemini Haystack (${llm.model}, ${llm.casesCount} cases, ~${llm.baselineSystemTokensEst} baseline tok):`);
+        console.log(`  Avg promptTokenCount: ${llm.avgBaselineTokens} -> ${llm.avgSkillgateTokens} (-${llm.avgSavedPct}%)`);
+        console.log(`  Accuracy: Baseline ${llm.baselinePassPct}% vs SkillGate ${llm.skillgatePassPct}%`);
+      }
+      console.log(`Wrote: ${mdOut}`);
+    };
+
+    if (withLlm) {
+      const apiKey = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY;
+      if (!apiKey) {
+        console.error('Missing GEMINI_API_KEY or GOOGLE_API_KEY for --with-llm.');
+        process.exit(1);
+      }
+      void runBrutalGeminiEval({ apiKey, model })
+        .then((llm) => finish(llm))
+        .catch((err) => {
+          console.error(err instanceof Error ? err.message : String(err));
+          process.exit(1);
+        });
+    } else {
+      finish();
+    }
+    return;
+  }
+
   if (cmd === 'vault') {
     const dryRun = args.includes('--dry-run');
     const includePlugins = args.includes('--include-plugins');
@@ -184,7 +236,7 @@ function main(): void {
     return;
   }
 
-  console.log(`skillgate v0.2.0 - Progressive context router, vault & MCP proxy gatekeeper
+  console.log(`skillgate v0.2.1 - Progressive context router, vault & MCP proxy gatekeeper
 
 Commands:
   skillgate scan                 Scan installed skills, rules, subagents, MCP configs
@@ -195,6 +247,7 @@ Commands:
   skillgate mcp                  Start MCP stdio server (with lazy external MCP proxy)
   skillgate hook                 Run UserPromptSubmit hook (reads stdin JSON)
   skillgate eval [--demo]        Run benchmark suite and generate SVG + Markdown report
+  skillgate eval-brutal          Run 500-skill adversarial stress test (+ scale curve 100->3000)
   skillgate eval-llm [--demo]    Run live Gemini free-tier API token & accuracy eval
   skillgate snippets             Print config snippets for Claude Code, Antigravity, Codex, OpenCode, Pi
 `);

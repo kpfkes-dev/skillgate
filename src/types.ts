@@ -56,6 +56,10 @@ export interface RouteMatch {
   score: number;
   matchedTerms: string[];
   reason: string;
+  /** Delivered body after respecting remaining maxTokens budget (may be excerpted for oversized files). */
+  deliveredBody?: string;
+  deliveredTokens?: number;
+  truncated?: boolean;
 }
 
 export interface RouteResult {

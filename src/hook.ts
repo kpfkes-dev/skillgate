@@ -45,7 +45,6 @@ export async function runPromptHook(): Promise<void> {
     projectFiles,
     maxResults: 2,
     maxTokens: 2000,
-    minScore: 5.2,
   });
 
   if (res.matches.length === 0) {
@@ -54,7 +53,7 @@ export async function runPromptHook(): Promise<void> {
   }
 
   const contextText = res.matches
-    .map((m) => `[SkillGate: ${m.entry.name} (${m.entry.kind}) | ${m.entry.path}]\n${m.entry.body}`)
+    .map((m) => `[SkillGate: ${m.entry.name} (${m.entry.kind}) | ${m.entry.path}]\n${m.deliveredBody ?? m.entry.body}`)
     .join('\n\n---\n\n');
 
   const output = {
