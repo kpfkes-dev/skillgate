@@ -4,6 +4,8 @@ export * from './frontmatter.js';
 export * from './scanner.js';
 export * from './router.js';
 export * from './mcp.js';
+export * from './mcp-proxy.js';
 export * from './hook.js';
+export * from './vault.js';
 export * from './eval.js';
 export * from './llm-eval.js';

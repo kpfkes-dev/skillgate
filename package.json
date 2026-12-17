@@ -1,6 +1,6 @@
 {
   "name": "skillgate-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cache-safe progressive context router and MCP/hook gatekeeper for AI coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi).",
   "type": "module",
   "bin": {

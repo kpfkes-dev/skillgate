@@ -289,6 +289,11 @@ export function scanCapabilities(options: ScanOptions = {}): CapabilityIndex {
     scanRootSet.push({ label: 'custom', root: extra });
   }
 
+  const defaultVaultRoot = path.join(home, '.skillgate', 'vault');
+  if (fs.existsSync(defaultVaultRoot) && !(options.extraRoots ?? []).some((r) => path.resolve(r) === path.resolve(defaultVaultRoot))) {
+    scanRootSet.push({ label: 'vault', root: defaultVaultRoot });
+  }
+
   for (const { label, root } of scanRootSet) {
     if (!fs.existsSync(root)) continue;
     scannedRoots.push(root);

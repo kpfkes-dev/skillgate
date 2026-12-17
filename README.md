@@ -21,6 +21,11 @@
 ## Architecture
 
 ```text
+  IDE Startup (Antigravity / Codex / Claude Code)
+       │
+       └─► skillgate vault ──► moves idle skills out of IDE autoload into ~/.skillgate/vault
+                               (IDE startup bloat drops to ~0; 100% reversible via `restore`)
+
   User Prompt
        │
        ├──► Hook Mode (Claude Code / OpenCode: UserPromptSubmit)
@@ -28,13 +33,16 @@
        │                                              (returns {} on generic coding questions)
        │
        └──► MCP Mode (Antigravity / Codex / Pi / Claude Code)
-               └─ Static 380-token tool surface ──► skillgate_route / skillgate_get / skillgate_catalog
+               ├─ skillgate_route / skillgate_get / skillgate_catalog (skills, rules, subagents)
+               └─ skillgate_mcp_tools / skillgate_mcp_call (lazy stdio proxy to external MCPs)
                   (system prompt stays immutable; prompt cache remains intact)
 ```
 
 ## Highlights
 
 - **Zero runtime dependencies**: Pure TypeScript (`node >= 20`), no Python venvs, no local ONNX models, no external API keys required for routing.
+- **Reversible Skill Vault (`skillgate vault` / `restore`)**: Moves standalone skills out of IDE auto-load directories into `~/.skillgate/vault` so Antigravity/Codex stop hitting the 20k startup cap while SkillGate keeps indexing and routing them on demand.
+- **Lazy Stdio MCP Proxy (`skillgate_mcp_tools` / `skillgate_mcp_call`)**: Spawns external stdio MCP servers only when actually invoked and keeps their tool schemas out of the startup prompt.
 - **Multi-IDE discovery**: Indexes `SKILL.md`, `agents/*.md`, `rules/*.md`, `AGENTS.md`, `CLAUDE.md`, and `mcp_config.json`/`.mcp.json` across `~/.claude`, `~/.codex`, `~/.gemini/config`, `~/.agents`, `~/.config/opencode`, `~/.pi`, and project directories.
 - **Secret-safe scanner**: Extracts only capability names, descriptions, paths, and transport types; environment variables and auth headers in MCP configs are never read or stored.
 - **Negative-query gate**: Generic programming questions (e.g. `Promise.all`, `Mutex vs RwLock`, `LEFT JOIN`, `git rebase`) inject **0** capabilities instead of polluting context with false positives.
@@ -50,18 +58,18 @@ All numbers below are reproducible from the included 102-capability demo corpus 
 
 Measured directly via Google Gemini `generateContent` `usageMetadata.promptTokenCount` across 10 representative tasks (`skillgate eval-llm --demo`):
 
-| Case | Category | Expected | Baseline Pick | SkillGate Pick | Baseline Tok | SkillGate Tok | Saved |
-| :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: |
-| `exp-gitleaks` | explicit | `gitleaks-scanner` | `gitleaks-scanner` | `gitleaks-scanner` | 3,497 | 245 | -93.0% |
-| `exp-yagni` | explicit | `minimalist-yagni` | `minimalist-yagni` | `minimalist-yagni` | 3,495 | 230 | -93.4% |
-| `exp-postgres-mig` | explicit | `postgres-migrations` | `postgres-migrations` | `postgres-migrations` | 3,494 | 187 | -94.6% |
-| `ru-secrets` | implicit-ru | `gitleaks-scanner` | `gitleaks-scanner` | `gitleaks-scanner` | 3,507 | 322 | -90.8% |
-| `ru-tv-debloat` | implicit-ru | `android-tv-debloat` | `android-tv-debloat` | `android-tv-debloat` | 3,502 | 378 | -89.2% |
-| `ru-telegram` | implicit-ru | `telegram-mtproto` | `telegram-mtproto` | `telegram-mtproto` | 3,501 | 201 | -94.3% |
-| `ru-debug` | implicit-ru | `root-cause-debugger` | `root-cause-debugger` | `root-cause-debugger` | 3,503 | 274 | -92.2% |
-| `ru-sourcing` | implicit-ru | `marketplace-sourcing` | `marketplace-sourcing` | `marketplace-sourcing` | 3,503 | 207 | -94.1% |
-| `ru-reverse` | implicit-ru | `binary-reverse-kit` | `binary-reverse-kit` | `binary-reverse-kit` | 3,502 | 348 | -90.1% |
-| `neg-promise-all` | negative | `none` | `none` | `none` | 3,501 | 92 | -97.4% |
+| Case               | Category    | Expected               | Baseline Pick          | SkillGate Pick         | Baseline Tok | SkillGate Tok |  Saved |
+| :----------------- | :---------- | :--------------------- | :--------------------- | :--------------------- | -----------: | ------------: | -----: |
+| `exp-gitleaks`     | explicit    | `gitleaks-scanner`     | `gitleaks-scanner`     | `gitleaks-scanner`     |        3,497 |           245 | -93.0% |
+| `exp-yagni`        | explicit    | `minimalist-yagni`     | `minimalist-yagni`     | `minimalist-yagni`     |        3,495 |           230 | -93.4% |
+| `exp-postgres-mig` | explicit    | `postgres-migrations`  | `postgres-migrations`  | `postgres-migrations`  |        3,494 |           187 | -94.6% |
+| `ru-secrets`       | implicit-ru | `gitleaks-scanner`     | `gitleaks-scanner`     | `gitleaks-scanner`     |        3,507 |           322 | -90.8% |
+| `ru-tv-debloat`    | implicit-ru | `android-tv-debloat`   | `android-tv-debloat`   | `android-tv-debloat`   |        3,502 |           378 | -89.2% |
+| `ru-telegram`      | implicit-ru | `telegram-mtproto`     | `telegram-mtproto`     | `telegram-mtproto`     |        3,501 |           201 | -94.3% |
+| `ru-debug`         | implicit-ru | `root-cause-debugger`  | `root-cause-debugger`  | `root-cause-debugger`  |        3,503 |           274 | -92.2% |
+| `ru-sourcing`      | implicit-ru | `marketplace-sourcing` | `marketplace-sourcing` | `marketplace-sourcing` |        3,503 |           207 | -94.1% |
+| `ru-reverse`       | implicit-ru | `binary-reverse-kit`   | `binary-reverse-kit`   | `binary-reverse-kit`   |        3,502 |           348 | -90.1% |
+| `neg-promise-all`  | negative    | `none`                 | `none`                 | `none`                 |        3,501 |            92 | -97.4% |
 
 - **Average API `promptTokenCount`**: `3,501` -> `248` (**-92.9%**)
 - **Selection Accuracy**: Baseline `100%` (10/10) vs SkillGate `100%` (10/10)
@@ -71,14 +79,14 @@ Measured directly via Google Gemini `generateContent` `usageMetadata.promptToken
 
 ![SkillGate Context Token Benchmark](./benchmark.svg)
 
-| Metric | Result |
-| :--- | :--- |
-| Indexed capabilities | 102 (`85` skills, `8` rules, `5` subagents, `4` MCP) |
-| Naive baseline footprint | 7,013 tokens |
-| Average SkillGate footprint | 572 tokens (**-91.8%**) |
-| Recall@1 / Recall@3 | 96.9% / 100.0% |
-| Negative rejection (10 generic prompts) | 100.0% (0 false positives) |
-| Routing latency (p50 / p95) | 0.22 ms / 0.59 ms |
+| Metric                                  | Result                                               |
+| :-------------------------------------- | :--------------------------------------------------- |
+| Indexed capabilities                    | 102 (`85` skills, `8` rules, `5` subagents, `4` MCP) |
+| Naive baseline footprint                | 7,013 tokens                                         |
+| Average SkillGate footprint             | 572 tokens (**-91.8%**)                              |
+| Recall@1 / Recall@3                     | 96.9% / 100.0%                                       |
+| Negative rejection (10 generic prompts) | 100.0% (0 false positives)                           |
+| Routing latency (p50 / p95)             | 0.22 ms / 0.59 ms                                    |
 
 Full 42-case breakdown: [`BENCHMARK.md`](./BENCHMARK.md).
 
@@ -86,13 +94,13 @@ Full 42-case breakdown: [`BENCHMARK.md`](./BENCHMARK.md).
 
 ## Agent Support
 
-| Agent / IDE | Integration | Mechanism |
-| :--- | :--- | :--- |
-| Claude Code | Hook + MCP | `UserPromptSubmit` hook (`additionalContext`) + `skillgate mcp` |
-| OpenCode | Hook + MCP | Pre-prompt hook + `skillgate mcp` |
-| Google Antigravity | MCP | `mcp_config.json` -> `skillgate_route` / `skillgate_get` |
-| OpenAI Codex | MCP | `skillgate mcp` stdio server |
-| Pi | MCP | `skillgate mcp` stdio server |
+| Agent / IDE        | Integration | Mechanism                                                       |
+| :----------------- | :---------- | :-------------------------------------------------------------- |
+| Claude Code        | Hook + MCP  | `UserPromptSubmit` hook (`additionalContext`) + `skillgate mcp` |
+| OpenCode           | Hook + MCP  | Pre-prompt hook + `skillgate mcp`                               |
+| Google Antigravity | MCP         | `mcp_config.json` -> `skillgate_route` / `skillgate_get`        |
+| OpenAI Codex       | MCP         | `skillgate mcp` stdio server                                    |
+| Pi                 | MCP         | `skillgate mcp` stdio server                                    |
 
 ---
 
@@ -111,6 +119,12 @@ Or install globally for instant hook startup (`<50 ms`):
 ```bash
 npm install -g skillgate-mcp
 skillgate scan
+
+# Preview how many startup tokens will be freed by vaulting idle standalone skills
+skillgate vault --dry-run
+
+# Move standalone skills into ~/.skillgate/vault (fully reversible with `skillgate restore`)
+skillgate vault --keep ponytail
 ```
 
 ### MCP Server Setup

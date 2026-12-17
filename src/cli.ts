@@ -7,6 +7,7 @@ import { runGeminiLlmEval } from './llm-eval.js';
 import { startMcpServer } from './mcp.js';
 import { CapabilityRouter } from './router.js';
 import { getDefaultIndexPath, loadIndex, saveIndex, scanCapabilities } from './scanner.js';
+import { formatVaultSummary, loadVaultManifest, restoreSkills, vaultSkills } from './vault.js';
 
 function main(): void {
   const args = process.argv.slice(2);
@@ -142,20 +143,59 @@ function main(): void {
     return;
   }
 
+  if (cmd === 'vault') {
+    const dryRun = args.includes('--dry-run');
+    const includePlugins = args.includes('--include-plugins');
+    const keepRaw = getFlag(args, '--keep');
+    const keepNames = keepRaw ? keepRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const res = vaultSkills({ dryRun, includePlugins, keepNames });
+
+    console.log(`${dryRun ? '[dry-run] ' : ''}Vaulted ${res.moved.length} skills (freed ~${res.tokensFreed.toLocaleString()} IDE startup tokens)`);
+    console.log(`Skipped: ${res.skipped.length} | Manifest: ${res.manifestPath}`);
+    if (dryRun && res.moved.length > 0) {
+      console.log('Preview (first 10):');
+      for (const m of res.moved.slice(0, 10)) {
+        console.log(`  - ${m.name} (${m.source}, ${m.tokensPromptHeader} tok) -> ${m.vaultPath}`);
+      }
+    }
+    return;
+  }
+
+  if (cmd === 'restore') {
+    const dryRun = args.includes('--dry-run');
+    const namesRaw = getFlag(args, '--names');
+    const names = namesRaw ? namesRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined;
+    const res = restoreSkills({ dryRun, names });
+
+    console.log(`${dryRun ? '[dry-run] ' : ''}Restored ${res.restored.length} skills (skipped: ${res.skipped.length})`);
+    return;
+  }
+
+  if (cmd === 'status') {
+    const index = loadIndex() ?? scanCapabilities({ cwd: process.cwd() });
+    const manifest = loadVaultManifest();
+    console.log(formatVaultSummary(index.entries, manifest));
+    console.log(`Estimated startup footprint without vaulting: ${index.baselineTotalTokens.toLocaleString()} tokens`);
+    return;
+  }
+
   if (cmd === 'snippets') {
     printInstallSnippets();
     return;
   }
 
-  console.log(`skillgate v0.1.0 - Progressive context router & MCP/hook gatekeeper
+  console.log(`skillgate v0.2.0 - Progressive context router, vault & MCP proxy gatekeeper
 
 Commands:
   skillgate scan                 Scan installed skills, rules, subagents, MCP configs
+  skillgate status               Show active indexed capabilities vs vaulted skills
+  skillgate vault [--dry-run]    Move standalone IDE skills into ~/.skillgate/vault (reversible)
+  skillgate restore [--dry-run]  Restore vaulted skills back to original IDE folders
   skillgate route "<query>"      Test routing and token savings for a prompt
-  skillgate mcp                  Start MCP stdio server
+  skillgate mcp                  Start MCP stdio server (with lazy external MCP proxy)
   skillgate hook                 Run UserPromptSubmit hook (reads stdin JSON)
-  skillgate eval [--svg] [--md]  Run benchmark suite and generate SVG + Markdown report
-  skillgate eval-llm [--model]   Run live Gemini free-tier API token & accuracy eval
+  skillgate eval [--demo]        Run benchmark suite and generate SVG + Markdown report
+  skillgate eval-llm [--demo]    Run live Gemini free-tier API token & accuracy eval
   skillgate snippets             Print config snippets for Claude Code, Antigravity, Codex, OpenCode, Pi
 `);
 }

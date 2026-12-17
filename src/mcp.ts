@@ -1,4 +1,5 @@
 import readline from 'node:readline';
+import { McpProxyPool } from './mcp-proxy.js';
 import { CapabilityRouter } from './router.js';
 import { getDefaultIndexPath, loadIndex, saveIndex, scanCapabilities } from './scanner.js';
 import type { CapabilityKind } from './types.js';
@@ -21,7 +22,10 @@ export function getOrBuildRouter(indexPath = getDefaultIndexPath()): CapabilityR
   return new CapabilityRouter(index);
 }
 
-export function startMcpServer(indexPath = getDefaultIndexPath()): void {
+export function startMcpServer(
+  indexPath = getDefaultIndexPath(),
+  proxyPool = new McpProxyPool()
+): void {
   const router = getOrBuildRouter(indexPath);
   const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 
@@ -41,31 +45,45 @@ export function startMcpServer(indexPath = getDefaultIndexPath()): void {
       return;
     }
 
-    // Notifications do not expect a response
     if (req.id === undefined || req.id === null) {
       return;
     }
 
-    try {
-      const result = handleRpcMethod(router, req.method, req.params ?? {});
-      send({ jsonrpc: '2.0', id: req.id, result });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      send({ jsonrpc: '2.0', id: req.id, error: { code: -32603, message } });
-    }
+    void handleRpcMethod(router, proxyPool, req.method, req.params ?? {})
+      .then((result) => {
+        send({ jsonrpc: '2.0', id: req.id, result });
+      })
+      .catch((err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        send({ jsonrpc: '2.0', id: req.id, error: { code: -32603, message } });
+      });
+  });
+
+  rl.on('close', () => {
+    proxyPool.closeAll();
+  });
+
+  process.on('SIGINT', () => {
+    proxyPool.closeAll();
+    process.exit(0);
+  });
+  process.on('SIGTERM', () => {
+    proxyPool.closeAll();
+    process.exit(0);
   });
 }
 
-function handleRpcMethod(
+async function handleRpcMethod(
   router: CapabilityRouter,
+  proxyPool: McpProxyPool,
   method: string,
   params: Record<string, unknown>
-): unknown {
+): Promise<unknown> {
   if (method === 'initialize') {
     return {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: { tools: {} },
-      serverInfo: { name: 'skillgate', version: '0.1.0' },
+      serverInfo: { name: 'skillgate', version: '0.2.0' },
     };
   }
 
@@ -116,6 +134,32 @@ function handleRpcMethod(
           inputSchema: {
             type: 'object',
             properties: {},
+          },
+        },
+        {
+          name: 'skillgate_mcp_tools',
+          description:
+            'Lazily inspect tools exposed by an external stdio MCP server without loading its schemas at session startup.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              server: { type: 'string', description: 'Configured MCP server name.' },
+            },
+            required: ['server'],
+          },
+        },
+        {
+          name: 'skillgate_mcp_call',
+          description:
+            'Lazily spawn/reuse an external stdio MCP server and invoke one of its tools on demand.',
+          inputSchema: {
+            type: 'object',
+            properties: {
+              server: { type: 'string', description: 'Configured MCP server name.' },
+              tool: { type: 'string', description: 'Tool name exposed by that server.' },
+              arguments: { type: 'object', description: 'JSON arguments for the upstream tool.' },
+            },
+            required: ['server', 'tool'],
           },
         },
       ],
@@ -177,6 +221,21 @@ function handleRpcMethod(
       return {
         content: [{ type: 'text', text: header + blocks.join('\n\n---\n\n') }],
       };
+    }
+
+    if (toolName === 'skillgate_mcp_tools') {
+      const server = String(args.server ?? '').trim();
+      const res = await proxyPool.listTools(server);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(res.tools ?? [], null, 2) }],
+      };
+    }
+
+    if (toolName === 'skillgate_mcp_call') {
+      const server = String(args.server ?? '').trim();
+      const upstreamTool = String(args.tool ?? '').trim();
+      const toolArgs = (args.arguments ?? {}) as Record<string, unknown>;
+      return await proxyPool.callTool(server, upstreamTool, toolArgs);
     }
 
     throw new Error(`Unknown tool: ${toolName}`);
