@@ -235,6 +235,13 @@ test('CapabilityRouter bounds oversized bodies within maxTokens and resists repe
   // 4. Edit-distance-1 typo recovery on long unknown terms
   const typo = router.route('gitleks chek repo befor push');
   assert.equal(typo.matches[0]?.entry.name, 'gitleaks-scanner');
+
+  // 5. URLs and Windows folder paths must not leak fake short skill names or folder-name triggers
+  const ytUrl = router.route('https://youtu.be/XEiPc_UvHOA?si=AbCdEfGh123 сделай конспект быстро');
+  assert.ok(!ytUrl.matches.some((m) => m.entry.name === 'uv'));
+
+  const googleSheet = router.route('Короче, надо быстро сделать таблицу, Google-таблицу для расписания уроков');
+  assert.ok(!googleSheet.matches.some((m) => /postgres|database/i.test(m.entry.name)));
 });
 
 test('McpProxyPool deduplicates concurrent initialize calls', async () => {

@@ -83,10 +83,10 @@ Measured directly via Google Gemini `generateContent` `usageMetadata.promptToken
 | :-------------------------------------- | :--------------------------------------------------- |
 | Indexed capabilities                    | 102 (`85` skills, `8` rules, `5` subagents, `4` MCP) |
 | Naive baseline footprint                | 7,013 tokens                                         |
-| Average SkillGate footprint             | 591 tokens (**-91.6%**)                              |
+| Average SkillGate footprint             | 582 tokens (**-91.7%**)                              |
 | Recall@1 / Recall@3                     | 96.9% / 100.0%                                       |
 | Negative rejection (10 generic prompts) | 100.0% (0 false positives)                           |
-| Routing latency (p50 / p95)             | 0.35 ms / 1.18 ms                                    |
+| Routing latency (p50 / p95)             | 0.41 ms / 1.06 ms                                    |
 
 Full 42-case breakdown: [`BENCHMARK.md`](./BENCHMARK.md).
 
@@ -96,19 +96,19 @@ A deliberately hostile benchmark built to break lexical routing (`500` capabilit
 
 | Category                    | Passed | Pass Rate | Avg Routed Tok | What it tests |
 | :-------------------------- | -----: | --------: | -------------: | :------------ |
-| `near-duplicate`            |  10/10 |    100.0% |            527 | Picking the exact Postgres/Auth sibling among 15 lookalikes |
-| `multi-intent` (ALL hit)    |  10/10 |    100.0% |            619 | Composite prompts requiring 2-3 tools simultaneously |
+| `near-duplicate`            |  10/10 |    100.0% |            514 | Picking the exact Postgres/Auth sibling among 15 lookalikes |
+| `multi-intent` (ALL hit)    |  10/10 |    100.0% |            618 | Composite prompts requiring 2-3 tools simultaneously |
 | `typo-noise`                |  10/10 |    100.0% |            494 | Misspelled queries (`gitleks`, `terafrom`, `netlfy`, `semgrp`) |
-| `ru-uk-slang`               |  10/10 |    100.0% |            849 | Messy Russian/Ukrainian phrasing with zero English keywords |
+| `ru-uk-slang`               |  10/10 |    100.0% |            889 | Messy Russian/Ukrainian phrasing with zero English keywords |
 | `poisoned-negative`         |  10/10 |    100.0% |            380 | Buzzword-laden conceptual questions + explicit opt-out traps |
-| `semantic-paraphrase`       |   7/10 |     70.0% |            848 | Zero-keyword paraphrases where neither tool nor domain name appears |
-| **Total (60 brutal cases)** | **57/60** | **95.0%** | **619 (-97.0%)** | `p50: 0.61 ms` / `p95: 4.09 ms` / `p99: 10.73 ms` (max `2,976` tok) |
+| `semantic-paraphrase`       |   8/10 |     80.0% |            840 | Zero-keyword paraphrases where neither tool nor domain name appears |
+| **Total (60 brutal cases)** | **58/60** | **96.7%** | **623 (-97.0%)** | `p50: 0.97 ms` / `p95: 5.61 ms` / `p99: 11.59 ms` (max `2,961` tok) |
 
-**Scale curve (`100` -> `3,000` capabilities):** at `3,000` installed capabilities (`125,645` baseline startup tokens), index compile takes `47.92 ms`, routing `p95` stays `7.74 ms`, recall holds at `92.0%`, and negative rejection remains `100.0%`.
+**Scale curve (`100` -> `3,000` capabilities):** at `3,000` installed capabilities (`125,645` baseline startup tokens), index compile takes `47.43 ms`, routing `p95` stays `11.19 ms`, recall holds at `96.0%`, and negative rejection remains `100.0%`.
 
 **Live Gemini `gemini-3.5-flash-lite` on the 500-capability haystack (`12` hardest cases, `~23,291` baseline system tokens):**
 
-- **Average API `promptTokenCount`**: `17,780` -> `262` (**-98.5%**)
+- **Average API `promptTokenCount`**: `17,780` -> `263` (**-98.5%**)
 - **Hard-case accuracy**: Full-haystack baseline `100.0%` (12/12) vs SkillGate `91.7%` (11/12) — the single miss (`sem-docker-fat`) is the exact same zero-keyword lexical boundary documented below.
 
 Full unredacted failure log & tables: [`BRUTAL_BENCHMARK.md`](./BRUTAL_BENCHMARK.md).
@@ -206,7 +206,7 @@ GEMINI_API_KEY=your_key node dist/cli.js eval-brutal --with-llm
 
 ## Honest Limitations
 
-- **Zero-keyword semantic paraphrases (~70% recall without embeddings)**: Because SkillGate uses deterministic BM25 + Damerau-1 typo recovery + lightweight synonyms with zero ML models, purely implicit symptom descriptions that never mention the domain or tool miss (`sem-docker-fat`: *"container builds take 12 minutes and produce a 1.8 GB image"*, `sem-compose-race`: *"worker accepts traffic before postgres is ready"*, `sem-graphql-nplus1`: *"45 identical child SQL fetches"*). An optional small embedding/LLM reranker fallback is the right trade-off if you need >95% recall on zero-keyword paraphrases.
+- **Zero-keyword semantic paraphrases (80% recall without embeddings)**: Because SkillGate uses deterministic BM25 + Damerau-1 typo recovery + slot-capped synonyms with zero ML models, purely implicit symptom descriptions that never mention the domain or tool miss (`sem-docker-fat`: *"container builds take 12 minutes and produce a 1.8 GB image"*, `sem-graphql-nplus1`: *"45 identical child SQL fetches"*). An optional small embedding/LLM reranker fallback is the right trade-off if you need >98% recall on zero-keyword paraphrases.
 - **No external network HTTP/SSE proxy yet**: `skillgate_mcp_tools` and `skillgate_mcp_call` lazily spawn local `stdio` MCP servers; remote HTTP/SSE endpoints (`url` / `serverUrl`) still return a clear error.
 - **MCP-only hosts**: In environments without pre-prompt hooks (Antigravity, Codex), the agent must choose to invoke `skillgate_route` via its static MCP tool description.
 

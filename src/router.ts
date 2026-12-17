@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expandWithSynonyms } from './synonyms.js';
+import { expandTokenGroups, SYNONYM_RULES } from './synonyms.js';
 import { STATIC_GATEWAY_OVERHEAD_TOKENS } from './tokens.js';
 import type { CapabilityDomain, CapabilityEntry, CapabilityIndex, RouteMatch, RouteOptions, RouteResult } from './types.js';
 
@@ -182,26 +182,30 @@ export class CapabilityRouter {
     const isConceptual = isConceptualQuestion(query) && (options.projectFiles?.length ?? 0) === 0;
     const isMultiIntent = hasMultiIntentConnectors(query);
 
-    const rawQueryTokens = tokenizeRaw(query);
+    const rawQueryTokens = tokenizeRaw(sanitizeQueryForLexicalRouting(query));
     const baseTokens = rawQueryTokens.map(stemLight);
     const queryLower = query.toLowerCase();
-    // Run synonym expansion on raw lowercase tokens before light suffix stripping, then stem expanded terms.
-    const expandedRaw = expandWithSynonyms(rawQueryTokens);
-    const expandedMap = new Map<string, number>();
-    for (const item of expandedRaw) {
-      const stemmed = stemLight(item.term);
-      expandedMap.set(stemmed, Math.max(expandedMap.get(stemmed) ?? 0, item.weight));
-      expandedMap.set(item.term, Math.max(expandedMap.get(item.term) ?? 0, item.weight));
-    }
-    // Typo resilience: if an unknown token (len >= 5) hits 0 vocabulary terms and didn't trigger synonyms, check edit-distance 1.
-    for (const tok of baseTokens) {
-      if (tok.length >= 5 && !this.df.has(tok)) {
-        for (const near of this.findEditDistanceOne(tok)) {
-          expandedMap.set(near, Math.max(expandedMap.get(near) ?? 0, 0.85));
+    // Keep expansions grouped per source token slot so one word cannot inflate specificHits across 6 synonyms.
+    const groups = expandTokenGroups(rawQueryTokens).map((g) => {
+      const stemmedMap = new Map<string, number>();
+      for (const item of g.candidates) {
+        const stemmed = stemLight(item.term);
+        stemmedMap.set(stemmed, Math.max(stemmedMap.get(stemmed) ?? 0, item.weight));
+        stemmedMap.set(item.term, Math.max(stemmedMap.get(item.term) ?? 0, item.weight));
+      }
+      const sourceStem = stemLight(g.sourceToken);
+      const matchedSynonymRule = SYNONYM_RULES.some((r) => r.pattern.test(g.sourceToken));
+      // Typo resilience: if an unknown token (len >= 5) hits 0 vocab terms and didn't trigger synonyms, check edit-distance 1.
+      if (!matchedSynonymRule && sourceStem.length >= 5 && !this.df.has(sourceStem) && !this.df.has(g.sourceToken)) {
+        for (const near of this.findEditDistanceOne(sourceStem)) {
+          stemmedMap.set(near, Math.max(stemmedMap.get(near) ?? 0, 0.85));
         }
       }
-    }
-    const expanded = Array.from(expandedMap.entries()).map(([term, weight]) => ({ term, weight }));
+      return {
+        sourceToken: sourceStem,
+        candidates: Array.from(stemmedMap.entries()).map(([term, weight]) => ({ term, weight })),
+      };
+    });
 
     const workspaceDomains = detectWorkspaceDomains(options.projectFiles ?? []);
     const k1 = 1.4;
@@ -216,20 +220,43 @@ export class CapabilityRouter {
       let bm25 = 0;
       let specificHits = 0;
       const matchedTerms: string[] = [];
+      const seenDocMatchedTerms = new Set<string>();
 
-      for (const { term, weight } of expanded) {
-        const freq = doc.tf.get(term) ?? 0;
-        if (freq <= 0) continue;
+      for (const group of groups) {
+        let bestSlotScore = 0;
+        let secondSlotScore = 0;
+        let bestTerm = '';
+        let slotIsGenericOnly = true;
 
-        const isGeneric = GENERIC_TECH_TERMS.has(term);
-        const termWeight = isGeneric ? weight * 0.25 : weight;
+        for (const { term, weight } of group.candidates) {
+          if (seenDocMatchedTerms.has(term)) continue;
+          const freq = doc.tf.get(term) ?? 0;
+          if (freq <= 0) continue;
 
-        const df = this.df.get(term) ?? 0;
-        const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
-        const norm = freq * (k1 + 1) / (freq + k1 * (1 - b + b * (doc.docLen / this.avgDocLen)));
-        bm25 += idf * norm * termWeight;
-        matchedTerms.push(term);
-        if (!isGeneric) specificHits++;
+          const isGeneric = GENERIC_TECH_TERMS.has(term);
+          const termWeight = isGeneric ? weight * 0.25 : weight;
+          const df = this.df.get(term) ?? 0;
+          const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+          const norm = freq * (k1 + 1) / (freq + k1 * (1 - b + b * (doc.docLen / this.avgDocLen)));
+          const termScore = idf * norm * termWeight;
+
+          if (termScore > bestSlotScore) {
+            secondSlotScore = bestSlotScore;
+            bestSlotScore = termScore;
+            bestTerm = term;
+            slotIsGenericOnly = isGeneric;
+          } else if (termScore > secondSlotScore) {
+            secondSlotScore = termScore;
+          }
+        }
+
+        if (bestSlotScore > 0) {
+          // Slot contributes best term + at most small secondary fraction (never N-synonym stacking from 1 word).
+          bm25 += bestSlotScore + secondSlotScore * 0.2;
+          seenDocMatchedTerms.add(bestTerm);
+          matchedTerms.push(bestTerm);
+          if (!slotIsGenericOnly) specificHits++;
+        }
       }
 
       if (bm25 === 0) continue;
@@ -242,7 +269,7 @@ export class CapabilityRouter {
         bonus += 16.0;
         specificHits += 2;
         reason = 'exact-name';
-      } else if (doc.nameTokens.size > 0) {
+      } else if (doc.nameTokens.size > 0 && !(doc.nameTokens.size === 1 && doc.nameNormalized.length <= 3)) {
         const uniqueBaseTokens = new Set(baseTokens);
         let nameHits = 0;
         for (const t of uniqueBaseTokens) {
@@ -427,6 +454,23 @@ function fitBodyToBudget(
     tokens: Math.min(maxTokens, headerOverhead + Math.ceil(body.length / 4)),
     truncated: true,
   };
+}
+
+function sanitizeQueryForLexicalRouting(query: string): string {
+  // Replace URLs with safe hostname hint only (discard opaque video/auth IDs like ?si= or /XEiPc_UvHOA)
+  const noUrls = query.replace(/https?:\/\/([^/\s]+)(?:\/[^\s]*)?/gi, (_full, host: string) => {
+    const cleanHost = host.toLowerCase();
+    if (cleanHost.includes('youtu.be') || cleanHost.includes('youtube.com')) return ' youtube video ';
+    if (cleanHost.includes('github.com')) return ' github ';
+    if (cleanHost.includes('netlify.')) return ' netlify ';
+    return ` ${cleanHost.replace(/\./g, ' ')} `;
+  });
+
+  // Replace Windows/POSIX file paths with just the lowercase file extension / basename token (drop folder names like "Telegram Desktop")
+  return noUrls.replace(/[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n]+\\)+([^\\/:*?"<>|\r\n]+)/g, (_full, leaf: string) => {
+    const ext = path.extname(leaf).replace(/^\./, '').toLowerCase();
+    return ext ? ` ${ext} ` : ' ';
+  });
 }
 
 function hasWholePhrase(haystack: string, phrase: string): boolean {
